@@ -70,7 +70,41 @@ Terms may be one of the following:
 \item Template Use: $\gamma n\langle X\rangle$, invoke some template with name $n$ at type $X$. 
 \end{itemize}
 
-\todo{give typing rules, motivate $W$}
+This language has simple typing rules, where the type of a template term is taken from the declaration:
+
+\begin{displaymath}
+  \begin{array}{c}
+    \begin{prooftree}
+      \infer0{\ga,x\cl X \vd x \cl X}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ga, x \cl X \vd y \cl Y}
+      \infer1{\ga\vd (\lambda x\cl X \st y) \cl X \to Y}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ga\vd x \cl Y \to Z}
+      \hypo{\ga\vd y \cl Y}
+      \infer2{\ga\vd x y \cl Z}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ga, n \cl W \vd y \cl Y}
+      \infer1{\ga\vd (\Phi n \cl W \st y) \cl Y}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ga,n\cl W \vd e_1 \cl W}
+      \hypo{\ga,n\cl W \vd e_2 \cl Y}
+      \infer2{\ga,n \cl W \vd (\tau \{\vec{a}\}n\la X \ra e_1 \st e_2) \cl Y}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \infer0{\ga,n\cl W \vd \gamma n \la X \ra \cl W}
+    \end{prooftree}
+  \end{array}
+\end{displaymath}
 
 We will assume for the evaluation that the term is well typed and that for all template uses the search terminates successfully. In the case where a suitable  template cannot be found for a given application site, the evauation fails. This can be understood as the program diverging or more practically a compile time error, if template resolution is done ahead of time.
 
@@ -356,7 +390,7 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 
   \item Lambda.
     \begin{subproof}
-      Let $M$ be some lambda with $y$ not free in $Q$, by $\alpha$-renaming if necessary. Then
+      Let $M$ be some lambda with $y\neq x$ and $y$ not free in $Q$, by $\alpha$-renaming if necessary. Then
       \begin{displaymath}
         R(d,\lambda y \cl T \st M)[x\to Q] = \lambda y \cl T \st (R(d,M_1)[x\to Q])
       \end{displaymath}
@@ -364,7 +398,7 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
       \begin{displaymath}
         R(d[x\to Q], (\lambda y \cl T \st M_1)[x\to Q]) = \lambda y \cl T \st (R(d[x\to Q],M_1)[x\to Q])
       \end{displaymath}
-      thus it holds with induction on $M_1$ and the idempotency of substitution. \todo{think more carefully about this, don't feel good about it. Examples?} 
+      thus it holds with induction on $M_1$ and the idempotency of substitution. \todo{think more carefully about this, don't feel good about it. Examples? I think we need that $x$ is not free in $Q$.} 
     \end{subproof}
 
   \item Application.
