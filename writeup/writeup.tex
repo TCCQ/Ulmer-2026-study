@@ -7,6 +7,7 @@
 \usepackage{amsthm}
 \usepackage{amsmath}
 \usepackage{mathtools}
+\usepackage{appendix}
 \usepackage{tikz}
 
 \geometry{margin=1.5in}
@@ -48,15 +49,23 @@
                  \proof}
                {\endproof}
 
-\title{Featherweight ATS3 Report}
+\title{Featherweight Templates}
 \author{Thomas Ulmer}
 
 \begin{document}
 \maketitle
 
-\todo{intro / motivation / background}
+\section{Introduction}
 
-\section{Terms and Evaluation}
+A number of programming languages have some sort of ad-hoc template system designed to allow programmers to write concise code that expands to larger quantities of similarly structured code. These features are generally motivated by either performance gains that would be left on the table by doing said differentiation at runtime (such as virtual function tables passed as dictionaries), or to free the programmer from the tedium of writing many similar functions by hand or some other error prone method.
+
+We give a minimal calculus describing the semantics of templates in a typed lambda calculus setting and prove some intuitively useful properties, primarily that templates can be exhaustively resolved at compile time such that the runtime system does not need to have any notion of templates. To that end we work solely on templates for which resolution is decided purely at the type level, and work with a term level evaluation which does not depend on types.
+
+The choices around the semantics are chosen to conform to the language ATS3, which serves as the motivating language in need of specifying. The core calculus presented here is much simpler, but captures the core spirit of template as they exist in the language.
+
+This document is organized as follows: The basic rules and notation are presented, some properties are proven about the system, an extension is described allowing for more interesting and realistic types and the properties extended, and finally some commentary. A small selection of alternative choices in semantics are presented at the end, with corresponding commentary.
+
+\section{Evaluation}
 
 Let $x,y,z$ range over terms, $T,X,Y$ be names of types. We assume $\alpha$-renaming has been done everywhere where necessary to avoid name collision. Parenthesis exist only in the meta language for grouping, they have no semantic significance.
 
@@ -108,65 +117,14 @@ This language has simple typing rules, where the type of a template term is take
 
 We will assume for the evaluation that the term is well typed and that for all template uses the search terminates successfully. In the case where a suitable  template cannot be found for a given application site, the evauation fails. This can be understood as the program diverging or more practically a compile time error, if template resolution is done ahead of time.
 
-We show several variants on evaluation on this language based on different notions of capturing. We write $\ve(x)$ for the value associated with $x$ in environment $\ve$. We write $\ve \vdash e \da v$ for $e$ evaluating to value $v$ in environment $\ve$. We write $\ve[x \to V]$ for environment $\ve$ altered such that $x$ points to $V$. We write $x\pp xs$ for prepending $x$ to ordered container $xs$, where the empty container is $\emptyset$. Note that $\langle\rangle$ has both syntactic meaning and is used for closures, though the contexts are disjoint. We assume $\forall n \st \de(n) = \emptyset$ initially.
+We write $\ve(x)$ for the value associated with $x$ in environment $\ve$. We write $\ve \vdash e \da v$ for $e$ evaluating to value $v$ in environment $\ve$. We write $\ve[x \to V]$ for environment $\ve$ altered such that $x$ points to $V$. We write $x\pp xs$ for prepending $x$ to ordered container $xs$, where the empty container is $\emptyset$. Note that $\langle\rangle$ has both syntactic meaning and is used for closures, though the contexts are disjoint. We assume $\forall n \st \de(n) = \emptyset$ initially.
 
-We first present variants where the static argument of a template must match exactly for simplicity. Discussion of alternatives and extensions follows.
-
-\subsection{Full Capturing}
-
-We assume tempate names ($n,n_1,\dots$) are disjoint from term names $x,y,\dots$.
-
-In this mode both lambdas and templates capture the current state of both the dynamic (value) and static (template) environments:
-\begin{displaymath}
-  \begin{array}{c}
-    \begin{prooftree}
-      \hypo{\ve(x) = V}
-      \infer1{\ve,\de \vd x \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \infer0{\ve ,\de \vd \lambda x\cl T\st t \da \la \lambda x\cl T\st t , \ve, \de \ra}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{\ve,\de \vd t_1 \da \la \lambda x \cl T\st t, \ve', \de' \ra}
-      \hypo{\ve,\de \vd t_2 \da V_2}
-      \hypo{\ve'[x \to V_2],\de' \vd t \da V}
-      \infer3{\ve,\de \vd t_1t_1 \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{\ve,\de[n \to \emptyset] \vd e \da V}
-      \infer1{\ve,\de \vd \Phi n \cl W \st e \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{\de(n) = rs}
-      \hypo{\ve,\de[n \to \lda \tau n\la X\ra = e , \ve, \de \rda \pp rs] \vd e_2 \da V}
-      \infer2{\ve,\de \vd \tau n\la X\ra = e . e_2 \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{\de(n) = \lda \tau n\la X\ra = e , \ve', \de' \rda \pp \hole}
-      \hypo{\ve',\de' \vd e \da V}
-      \infer2{\ve,\de\vd \gamma n \la X \ra \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{\de(n) = \lda \tau n\la Y\ra = \hole , \hole, \hole \rda \pp rs}
-      \hypo{X \neq Y}
-      \hypo{\lda \tau n\la X\ra = e , \ve', \de' \rda \in rs}
-      \hypo{\ve',\de' \vd e \da V}
-      \infer4{\ve,\de\vd \gamma n \la X \ra \da V}
-    \end{prooftree}
-  \end{array}
-\end{displaymath}
+We show several variants on evaluation on this language based on different notions of capturing. We will work entirely with one formulation, but gestures towards others can be found in the appendix. We begin by presenting a basic version where the static argument of a template must match exactly for simplicity. Discussion of alternatives and extensions follows.
 
 \subsection{One-Sided Capturing}
 
-Consider this variant where value closures capture both environments, but template closures capture only the dynamic environment:
+We will work with this variant where value closures capture both environments, but template closures capture only the dynamic environment:
 
-Same as Full capturing:
 \begin{displaymath}
   \begin{array}{c}
     \begin{prooftree}
@@ -189,12 +147,7 @@ Same as Full capturing:
       \hypo{\ve,\de[n \to \emptyset] \vd e \da V}
       \infer1{\ve,\de \vd \Phi n \cl W \st e \da V}
     \end{prooftree}
-  \end{array}
-\end{displaymath}
-
-Altered to only capture $\ve$:
-\begin{displaymath}
-  \begin{array}{c}
+    \\[15pt]
     \begin{prooftree}
       \infer0{\ve,\de \vd \tau n\la X\ra = e \da \lda \tau n\la X\ra = e , \ve\rda}
     \end{prooftree}
@@ -221,94 +174,6 @@ Altered to only capture $\ve$:
   \end{array}
 \end{displaymath}
 
-\subsection{Dynamic Dispatch}
-
-Let $E$ be a single tagged environment with disjoint term/template names.
-Write $E^\ve$ for its value entries and $E^\de$ for its template entries.
-
-\begin{displaymath}
-  \begin{array}{c}
-    \begin{prooftree}
-      \hypo{E(x) = V}
-      \infer1{E \vd x \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{E\vd \lambda x\cl T\st t\da V}
-      \infer1{E \vd x \da \la \lambda x \cl T \st t , E\ra}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{E[n\to \emptyset] \vd e \da V}\
-      \infer1{E \vd \Phi n \cl W \st e \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{E(n) = rs}
-      \hypo{E[n \to \lda \tau n\la X\ra = e, E^\ve \rda \pp rs] \vd N \da V}
-      \infer2{E \vd \tau n \la X \ra = e \st N \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{E(n) = \lda \tau n \la X \ra = e, E^\ve_0 \rda \pp \hole}
-      \hypo{E^\ve_0 \uplus E^\de \vd e \da V}
-      \infer2{E \vd \gamma n\la X\ra \da V}
-    \end{prooftree}
-    \\[15pt]
-    \begin{prooftree}
-      \hypo{E(n) = \lda \tau n \la X \ra = \hole, \hole \rda \pp rs}
-      \hypo{X \neq Y}
-      \hypo{E^\ve \uplus \left. E^\de \right|_n = rs \vd e \da V}
-      \infer3{E \vd \gamma n\la Y\ra \da V}
-    \end{prooftree}
-  \end{array}
-\end{displaymath}
-
-
-\subsection{Examples}
-The following table contains some example terms and their values under the various evaluation models. We show below that the One-sided and Dynamic variants produce values for the same set of expressions, and for said expressions they agree exactly. They are both presented to draw the connection with real world languages which do some amount of template resolution at runtime.
-
-\begin{displaymath}
-  \begin{array}{@{}l@{\quad}c@{\quad}c@{\quad}c@{}}
-    \text{term} & \text{Full} & \text{One-sided} & \text{Dynamic dispatch}\\
-    \hline
-    \begin{array}{l}
-      \Phi m{:}W.\,\Phi n{:}W.\,
-      \tau m\langle A\rangle=V_1.\,
-      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\\
-      \qquad \tau m\langle A\rangle=V_2.\,
-      \gamma(n\langle A\rangle)
-    \end{array}
-    & V_1 & V_2 & V_2
-    \\[3mm]
-    \begin{array}{l}
-      \Phi n{:}W.\,
-      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\,
-      \Phi m{:}W.\,
-      \tau m\langle A\rangle=V_1.\,
-      \gamma(n\langle A\rangle)
-    \end{array}
-    & \mathsf{stuck} & V_1 & V_1
-    \\[3mm]
-    \begin{array}{l}
-      \Phi m{:}W.\,\Phi n{:}W.\,
-      \tau m\langle A\rangle=V_1.\,
-      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\\
-      \qquad \Phi m{:}W.\,
-      \gamma(n\langle A\rangle)
-    \end{array}
-    & V_1 & \mathsf{stuck} & \mathsf{stuck}
-    \\[3mm]
-    \begin{array}{l}
-      \tau n\langle A\rangle=\gamma(n\langle B\rangle).\;
-      \tau n\langle B\rangle=\gamma(m\langle B\rangle).\\
-      \tau m\langle B\rangle=V_1.\;
-      \gamma(n\langle A\rangle)
-    \end{array}
-    & \mathsf{stuck} & V_1 & V_1
-  \end{array}
-\end{displaymath}
-
 \subsection{Equivalence}
 
 \begin{definition}
@@ -320,21 +185,10 @@ The following table contains some example terms and their values under the vario
 \end{definition}
 
 \begin{definition}
-  We say two evaluation systems are observationally equivalent if for all  closed terms one terminates if and only if the other terminates and for terminating terms the resulting value is identical.
-\end{definition}
-
-\begin{definition}
 In a term $\tau n \la X \ra = e_1 \st e_2$, we refer to $e_1$ as the ``body'' of the $\tau$ term.
 \end{definition}
 
-\begin{lemma}
-  The $\ve,\de$ (One-sided) capture evaluation and the single environment (Dynamic dispatch) evaluation are observational equivalent.
-\end{lemma}
-\begin{proof}
-  As template names and term names are taken to be disjoint, it is always possible to separate the single environment into a term and template environments. All other rules are equivalent up to renaming the environment. \todo{If they are only different in notation should we only give one?}
-\end{proof}
-
-From this point on we will work with the $\ve,\de$ system to avoid extra super and subscripts. We will now show that template resolution can always be performed entirely before beginning the term level evaluation. Let $R(d,e)$ be the resolution of term $e$ with template environment $d$. The template resolution will follow the evaluation of the one sided system closely. $d$ is a partial mapping from template names to a ordered sequence of terms, similar to $\de$. 
+We will now show that template resolution can always be performed entirely before beginning the term level evaluation. Let $R(d,e)$ be some term representing the resolution of term $e$ with template environment $d$. The template resolution will follow the evaluation of the one sided system closely. $d$ is a partial mapping from template names to a ordered sequence of terms, similar to $\de$. 
 
 For all simple terms, $R(d,e)$ simply descends recursively into $e$.
 \begin{displaymath}
@@ -352,16 +206,16 @@ For terms containing templates, $d$ tracks the templates in scope, and $\gamma$ 
     R(d,\gamma n \langle X \rangle) = R(d,e_1) & \mathrm{where}\ (X,e_1) \in d(n)\ \text{first}
   \end{array}
 \end{displaymath}
-Intuitively $R$ walks down the tree stripping off template information and building the environment $d$. In the rule for $\gamma$, $d$ may contain other templates, including several for $n$ at $X$. In such a case $R$ takes the first such matching element. This is discussed in the extensions section. Note that $R$ on $\gamma$ terms does not perform any environment switching or evaluate in a closure. As with the evaluation rules the template environment $\de$ is not captured in $\tau$ terms and we justify the lack of $\ve$ capture below.
+Intuitively $R$ walks down the tree stripping off template information and building the environment $d$. In the rule for $\gamma$, $d$ may contain other templates, including several for $n$ at $X$. In such a case $R$ takes the first such matching element. Note that $R$ on $\gamma$ terms does not perform any environment switching or perform the recursive call in a closure. As with the evaluation rules the template environment $\de$ is not captured in $\tau$ terms and we justify the lack of $\ve$ capture below.
 
-We want to show that we can use $R$ to resolve templates before evaluation begins, and that the resulting value is identical to the one from evaluating in the manner described above. To that end we need to show that $R$ is well behaved with respect to substitution.
+We want to show that we can use $R$ to resolve templates before evaluation begins, and that the resulting value is identical to the one from evaluating directly in the manner described above. To that end we need to show that $R$ is well behaved with respect to substitution.
 
 \begin{definition}
   Let $d$ be some environment. Then let
   \begin{displaymath}
     d[x \to Q](n) = \{ (X,e[x\to Q]) \ |\  (X,e) \in d(n) \}
   \end{displaymath}
-  intuitively, we extend the notion of substitution of $x$ to apply to all templates in the environment.
+  . Intuitively, we extend the notion of substitution of $x$ to apply to all templates in the environment.
 \end{definition}
 
 \begin{lemma}
@@ -369,7 +223,7 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
   \begin{displaymath}
     R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
   \end{displaymath}
-  including identical cases when both sides diverge or fail to find a template.
+  , including cases when both sides diverge or fail to find a template.
 \end{lemma}
 \begin{proof}
   We prove this by structural induction on the derivation of $R$ on $M$.
@@ -456,19 +310,21 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 
 In particular we can use this with an empty environment at the top level, to show that
 \begin{displaymath}
-  \ve,\de \vd M \da V \iff \ve,\hole \vd R(\emptyset, M) \da V
+  \ve,\emptyset \vd M \da V \iff \ve,\hole \vd R(\emptyset, M) \da V
 \end{displaymath}
 for all $M$. Thus we can perform template resolution exhaustively at compile time, leaving only a term level runtime with the same semantics. This was our primary goal.
 
 \section{Extensions}
 
-Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. We extend our notion of types with type variables, in the ML  and Haskell tradition. The evaluation of the runtime term level remains identical, with terms with variable type treated as polymorphic at runtime. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. Let $a,b,c$ be type variables.
+Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. To that end we extend our notion of types with type variables, in the ML  and Haskell tradition. The evaluation of the runtime term level remains identical, with terms with variable type treated as polymorphic at runtime. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. 
 
-We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$. This is achieved with a simple algorithm which produces the most general unifier for all types if one exists. \todo{cite}
+\todo{at least acknowledge the changes in the typing rules, ie for supplying terms less general than required being fine.}
+
+Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is achieved with a known algorithm which produces the most general unifier for all types if one exists. \todo{cite}
 
 We require that all implementations $\tau \{\vec{a}\} n \la X \ra e_1 \st e_2$ appearing inside declared template $\Phi n \cl W \st e_3$ unify, namely there exists some substitution containing exactly those type variables that appear in $\vec{a}$ named $s$ such that $\subst{s}{X} = W$ exactly. Thus for all use sites of $n$, $W$ is a type which is at least as general as all the types that could be replaced with during template resolution.
 
-\todo{Move this somewhere else.} Requiring that the surrounding context type checks with the general type $W$ gives us that the result of template resolution is also well typed, but forces the programmer to allow for overly general types. \todo{Argue that it's possible to write tight enough types w/ parametric polymorphism that it's fine.}
+Requiring that the surrounding context type checks with the general type $W$ gives us that the result of template resolution is also well typed should it terminate successfully, but forces the code surrounding a template use to type it as $W$, which may be overly general compared to the set of possible resolutions. This is not very limiting in practice, as it corresponds exactly with the programming patterns around Typeclasses in Haskell, which are not overly limiting for most realistic programs. 
 
 We alter the evaluation rule for $\gamma$ to specialize to the applied type:
 \begin{displaymath}
@@ -513,11 +369,203 @@ We make parallel modifications to the definition of $R$:
 
 \subsection{Eager Resolution}
 
-\todo{Extend the previous argument for why it's still equivalent. Seems entirely mechanical.}
+We extend our prior result to the more general typed setting.
+\begin{lemma}
+  For all environments $d$, term $M$ and simple terms $Q$,
+  \begin{displaymath}
+    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
+  \end{displaymath}
+  , including cases when both sides diverge or fail to find a template.
+\end{lemma}
+\begin{proof}
+  We prove this by structural induction on the derivation of $R$ on $M$.
+
+  \begin{enumerate}
+  \item Variable, Lambda, Application, Declaration, Implementation.
+    \begin{subproof}
+      Identical to the prior proof.
+    \end{subproof}
+
+  \item Instantiation.
+    \begin{subproof}
+
+      Let $M=\gamma n \la X \ra$. Let $(Y,e) \in d(n)$ unifying first with $\match{X}{Y} = s$. Then
+      \begin{displaymath}
+        R(d,\gamma n \la X \ra)[x\to Q] = R(d,\subst{s}{e})[x\to Q]
+      \end{displaymath}
+      by the definition of $R$ on $\gamma$ and
+      \begin{displaymath}
+        R(d[x\to Q], (\gamma n \la X \ra)[x\to Q]) = R(d[x\to Q], \gamma n \la X \ra) = R(d[x\to Q], \subst{s}{e}[x\to Q])
+      \end{displaymath}
+      Which holds with the induction on $\subst{s}{e}$ in the modified environment. Note that $x$ is a term level variable and $\subst{s,e}$ acts only on type level variables. Thus they commute in general.
+    \end{subproof}
+  \end{enumerate}
+  Thus we have that $R$ is well behaved with respect to substitution, that for all $d,M,Q$ with $Q$ simple that 
+  \begin{displaymath}
+    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
+  \end{displaymath}
+  holds.
+\end{proof}
+
 
 \subsection{Commentary}
 
-With this we recover much of the flavor of Haskell's type classes, but entirely confined to compile time. Thus the programmer can write generic code without worrying the overhead of passing dictionaries at runtime, though this scheme can produce an extremely large amount of very similar code which can lead to degraded cache performance. This can me mitigated by allowing polymorphic values at runtime and using some single polymorphic functions in place of template to reduce the blowup of expanded variants. \todo{etc}
+With this we recover much of the flavor of Haskell's type classes, but entirely confined to compile time. Thus the programmer can write generic code without worrying the overhead of passing dictionaries at runtime, though this scheme can produce an extremely large amount of very similar code which can lead to degraded cache performance. This can be mitigated by allowing polymorphic values at runtime and using some single polymorphic functions in place of template to reduce the blowup of expanded variants. \todo{etc}
+
+\appendix
+\section{Alternate Formulations}
+
+One could consider other variants of the capturing rules we have chosen. For instance templates might capture both environments, though this would render them largely useless. Alternatively one could consider a formulation which carries both templates around together at runtime, in a manner reminiscent of the dynamic dispatch of some object oriented languages. We show via a simple renaming argument that the version presented here is equivalent to the system above and thus the runtime slowdown is not necessary, though the dynamic dispatch version could be useful for debugging.
+
+\subsection{Full Capturing}
+
+We assume tempate names ($n,n_1,\dots$) are disjoint from term names $x,y,\dots$.
+
+In this mode both lambdas and templates capture the current state of both the dynamic (value) and static (template) environments:
+\begin{displaymath}
+  \begin{array}{c}
+    \begin{prooftree}
+      \hypo{\ve(x) = V}
+      \infer1{\ve,\de \vd x \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \infer0{\ve ,\de \vd \lambda x\cl T\st t \da \la \lambda x\cl T\st t , \ve, \de \ra}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ve,\de \vd t_1 \da \la \lambda x \cl T\st t, \ve', \de' \ra}
+      \hypo{\ve,\de \vd t_2 \da V_2}
+      \hypo{\ve'[x \to V_2],\de' \vd t \da V}
+      \infer3{\ve,\de \vd t_1t_1 \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\ve,\de[n \to \emptyset] \vd e \da V}
+      \infer1{\ve,\de \vd \Phi n \cl W \st e \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\de(n) = rs}
+      \hypo{\ve,\de[n \to \lda \tau n\la X\ra = e , \ve, \de \rda \pp rs] \vd e_2 \da V}
+      \infer2{\ve,\de \vd \tau n\la X\ra = e . e_2 \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\de(n) = \lda \tau n\la X\ra = e , \ve', \de' \rda \pp \hole}
+      \hypo{\ve',\de' \vd e \da V}
+      \infer2{\ve,\de\vd \gamma n \la X \ra \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{\de(n) = \lda \tau n\la Y\ra = \hole , \hole, \hole \rda \pp rs}
+      \hypo{X \neq Y}
+      \hypo{\lda \tau n\la X\ra = e , \ve', \de' \rda \in rs}
+      \hypo{\ve',\de' \vd e \da V}
+      \infer4{\ve,\de\vd \gamma n \la X \ra \da V}
+    \end{prooftree}
+  \end{array}
+\end{displaymath}
+
+\subsection{Dynamic Dispatch}
+
+Let $E$ be a single tagged environment with disjoint term/template names.
+Write $E^\ve$ for its value entries and $E^\de$ for its template entries.
+
+\begin{displaymath}
+  \begin{array}{c}
+    \begin{prooftree}
+      \hypo{E(x) = V}
+      \infer1{E \vd x \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{E\vd \lambda x\cl T\st t\da V}
+      \infer1{E \vd x \da \la \lambda x \cl T \st t , E\ra}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{E[n\to \emptyset] \vd e \da V}\
+      \infer1{E \vd \Phi n \cl W \st e \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{E(n) = rs}
+      \hypo{E[n \to \lda \tau n\la X\ra = e, E^\ve \rda \pp rs] \vd N \da V}
+      \infer2{E \vd \tau n \la X \ra = e \st N \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{E(n) = \lda \tau n \la X \ra = e, E^\ve_0 \rda \pp \hole}
+      \hypo{E^\ve_0 \uplus E^\de \vd e \da V}
+      \infer2{E \vd \gamma n\la X\ra \da V}
+    \end{prooftree}
+    \\[15pt]
+    \begin{prooftree}
+      \hypo{E(n) = \lda \tau n \la X \ra = \hole, \hole \rda \pp rs}
+      \hypo{X \neq Y}
+      \hypo{E^\ve \uplus \left. E^\de \right|_n = rs \vd e \da V}
+      \infer3{E \vd \gamma n\la Y\ra \da V}
+    \end{prooftree}
+  \end{array}
+\end{displaymath}
+
+\begin{definition}
+  We say two evaluation systems are observationally equivalent if for all  closed terms one terminates if and only if the other terminates and for terminating terms the resulting value is identical.
+\end{definition}
+
+\begin{lemma}
+  The $\ve,\de$ (One-sided) capture evaluation and the single environment (Dynamic dispatch) evaluation are observational equivalent.
+\end{lemma}
+\begin{proof}
+  As template names and term names are taken to be disjoint, it is always possible to separate the single environment into a term and template environments. All other rules are equivalent up to renaming the environment. 
+\end{proof}
+
+\subsection{Examples}
+The following table contains some example terms and their values under the various evaluation models. We show below that the One-sided and Dynamic variants produce values for the same set of expressions, and for said expressions they agree exactly. They are both presented to draw the connection with real world languages which do some amount of template resolution at runtime.
+
+\begin{displaymath}
+  \begin{array}{@{}l@{\quad}c@{\quad}c@{\quad}c@{}}
+    \text{term} & \text{Full} & \text{One-sided} & \text{Dynamic dispatch}\\
+    \hline
+    \begin{array}{l}
+      \Phi m{:}W.\,\Phi n{:}W.\,
+      \tau m\langle A\rangle=V_1.\,
+      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\\
+      \qquad \tau m\langle A\rangle=V_2.\,
+      \gamma(n\langle A\rangle)
+    \end{array}
+    & V_1 & V_2 & V_2
+    \\[3mm]
+    \begin{array}{l}
+      \Phi n{:}W.\,
+      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\,
+      \Phi m{:}W.\,
+      \tau m\langle A\rangle=V_1.\,
+      \gamma(n\langle A\rangle)
+    \end{array}
+    & \mathsf{stuck} & V_1 & V_1
+    \\[3mm]
+    \begin{array}{l}
+      \Phi m{:}W.\,\Phi n{:}W.\,
+      \tau m\langle A\rangle=V_1.\,
+      \tau n\langle A\rangle=\gamma(m\langle A\rangle).\\
+      \qquad \Phi m{:}W.\,
+      \gamma(n\langle A\rangle)
+    \end{array}
+    & V_1 & \mathsf{stuck} & \mathsf{stuck}
+    \\[3mm]
+    \begin{array}{l}
+      \tau n\langle A\rangle=\gamma(n\langle B\rangle).\;
+      \tau n\langle B\rangle=\gamma(m\langle B\rangle).\\
+      \tau m\langle B\rangle=V_1.\;
+      \gamma(n\langle A\rangle)
+    \end{array}
+    & \mathsf{stuck} & V_1 & V_1
+  \end{array}
+\end{displaymath}
+
+
 
 %% \printbibliography
 \end{document}
