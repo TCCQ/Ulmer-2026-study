@@ -33,6 +33,9 @@
 \newcommand{\pp}{{+}\!{+}}
 \newcommand{\das}{\coloneq}
 
+
+\newcommand{\sdef}{\coloneq}
+
 \newcommand{\da}{\Downarrow}
 \newcommand{\vd}{\vdash}
 
@@ -115,7 +118,7 @@ This language has simple typing rules, where the type of a template term is take
   \end{array}
 \end{displaymath}
 
-We will assume for the evaluation that the term is well typed and that for all template uses the search terminates successfully. In the case where a suitable  template cannot be found for a given application site, the evauation fails. This can be understood as the program diverging or more practically a compile time error, if template resolution is done ahead of time.
+We will assume for the evaluation that the term is well typed and that for all template uses the search terminates successfully. In the case where a suitable  template cannot be found for a given application site, the evaluation fails. This can be understood as the program diverging or more practically a compile time error, if template resolution is done ahead of time.
 
 We write $\ve(x)$ for the value associated with $x$ in environment $\ve$. We write $\ve \vdash e \da v$ for $e$ evaluating to value $v$ in environment $\ve$. We write $\ve[x \to V]$ for environment $\ve$ altered such that $x$ points to $V$. We write $x\pp xs$ for prepending $x$ to ordered container $xs$, where the empty container is $\emptyset$. Note that $\langle\rangle$ has both syntactic meaning and is used for closures, though the contexts are disjoint. We assume $\forall n \st \de(n) = \emptyset$ initially.
 
@@ -188,7 +191,7 @@ We will work with this variant where value closures capture both environments, b
 In a term $\tau n \la X \ra = e_1 \st e_2$, we refer to $e_1$ as the ``body'' of the $\tau$ term.
 \end{definition}
 
-We will now show that template resolution can always be performed entirely before beginning the term level evaluation. Let $R(d,e)$ be some term representing the resolution of term $e$ with template environment $d$. The template resolution will follow the evaluation of the one sided system closely. $d$ is a partial mapping from template names to a ordered sequence of terms, similar to $\de$. 
+We will now show that template resolution can always be performed entirely before beginning the term level evaluation. Let $R(d,e)$ be some term representing the resolution of term $e$ with template environment $d$. The template resolution will follow the evaluation of the one sided system closely. $d$ is a partial mapping from template names to a ordered sequence of terms, similar to $\de$. We write $M[x\sdef N]$ for the capture avoiding substitution of $x$ with $N$ in $M$.
 
 For all simple terms, $R(d,e)$ simply descends recursively into $e$.
 \begin{displaymath}
@@ -213,7 +216,7 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 \begin{definition}
   Let $d$ be some environment. Then let
   \begin{displaymath}
-    d[x \to Q](n) = \{ (X,e[x\to Q]) \ |\  (X,e) \in d(n) \}
+    d[x \sdef  Q](n) = \{ (X,e[x\sdef  Q]) \ |\  (X,e) \in d(n) \}
   \end{displaymath}
   . Intuitively, we extend the notion of substitution of $x$ to apply to all templates in the environment.
 \end{definition}
@@ -221,9 +224,9 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 \begin{lemma}
   For all environments $d$, term $M$ and simple terms $Q$,
   \begin{displaymath}
-    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
+    R(d,M)[x\sdef  Q] = R(d[x\sdef  Q], M[x\sdef  Q])
   \end{displaymath}
-  , including cases when both sides diverge or fail to find a template.
+  up to $\alpha$-equivalence, including cases when both sides diverge or fail to find a template.
 \end{lemma}
 \begin{proof}
   We prove this by structural induction on the derivation of $R$ on $M$.
@@ -233,26 +236,25 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
     \begin{subproof}
       If $M$ is some variable then
       \begin{displaymath}
-        R(d,y)[x\to Q] = \left\{
+        R(d,y)[x\sdef  Q] = \left\{
         \begin{array}{c}
           Q,\qquad y = x\\
           y, \qquad y \neq x
         \end{array}\right. % \right\}
       \end{displaymath}
-      which also holds for $R(d[x\to Q], M[x\to Q])$.
+      which also holds for $R(d[x\sdef  Q], M[x\sdef  Q])$.
     \end{subproof}
 
   \item Lambda.
     \begin{subproof}
-      Let $M$ be some lambda with $y\neq x$ and $y$ not free in $Q$, by $\alpha$-renaming if necessary. Then
-      \begin{displaymath}
-        R(d,\lambda y \cl T \st M)[x\to Q] = \lambda y \cl T \st (R(d,M_1)[x\to Q])
-      \end{displaymath}
-      by definition and
-      \begin{displaymath}
-        R(d[x\to Q], (\lambda y \cl T \st M_1)[x\to Q]) = \lambda y \cl T \st (R(d[x\to Q],M_1)[x\to Q])
-      \end{displaymath}
-      thus it holds with induction on $M_1$ and the idempotency of substitution. \todo{think more carefully about this, don't feel good about it. Examples? I think we need that $x$ is not free in $Q$.} 
+      Let $M$ be some lambda $\lambda y \cl T \st M_1$. By working up to $\alpha$-equivalence and using only capture avoiding substitution we know that $y \neq x$ and $y$ is not free in $Q$. Then
+      \begin{align*}
+        R(d,\lambda y \cl T \st M)[x\sdef  Q] &= \lambda y \cl T \st         (R(d,M_1)[x\sdef  Q]) \\
+        &=         R(d[x\sdef  Q], (\lambda y \cl T \st M_1)[x\sdef  Q]) \\
+        &= \lambda y \cl T \st (R(d[x\sdef  Q],M_1)[x\sdef Q])\\
+        &= R(d[x\sdef Q], \lambda y \cl T \st M_1[x\sdef Q])
+      \end{align*}
+      thus it holds with induction on $M_1$. 
     \end{subproof}
 
   \item Application.
@@ -264,7 +266,7 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
     \begin{subproof}
       Let $M= \Phi n \cl W \st M_1$. Let $d_0 = d[n\to \emptyset]$. Then
       \begin{displaymath}
-        R(d,\Phi n \cl W \st M_1)[x\to Q] = R(d_0,M_1)[x\to Q]
+        R(d,\Phi n \cl W \st M_1)[x\sdef  Q] = R(d_0,M_1)[x\sdef  Q]
       \end{displaymath}
       by definition.
       %% Also
@@ -278,11 +280,11 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
     \begin{subproof}
       Take $M=\tau n \la X \ra = M_1\st M_2$. Then
         \begin{align*}
-          R(d,\tau n \la X \ra M_1 \st M_2)[x\to Q]
-          &= R(d[n\to (X,M_1)],M_2)[x\to Q] &\text{definition}\\
-          &= R(d[n\to (X,M_1)][x\to Q], M_2[x\to Q])&\text{induction}\\
-          &= R(d[x\to Q][n\to (X,M_1[x\to Q])], M_2[x\to Q])&\\
-          &= R(d[x\to Q], (\tau n \la X \ra = M_1\st M_2)[x\to Q])&
+          R(d,\tau n \la X \ra M_1 \st M_2)[x\sdef  Q]
+          &= R(d[n\to (X,M_1)],M_2)[x\sdef  Q] &\text{definition}\\
+          &= R(d[n\to (X,M_1)][x\sdef  Q], M_2[x\sdef  Q])&\text{induction}\\
+          &= R(d[x\sdef  Q][n\to (X,M_1[x\sdef  Q])], M_2[x\sdef  Q])&\\
+          &= R(d[x\sdef  Q], (\tau n \la X \ra = M_1\st M_2)[x\sdef  Q])&
         \end{align*}
         Thus it holds with induction on $M_2$ in the modified environment.
     \end{subproof}
@@ -292,18 +294,18 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 
       Let $M=\gamma n \la X \ra$. Let $(X,e) \in d(n)$ first. Then
       \begin{displaymath}
-        R(d,\gamma n \la X \ra)[x\to Q] = R(d,e)[x\to Q]
+        R(d,\gamma n \la X \ra)[x\sdef  Q] = R(d,e)[x\sdef  Q]
       \end{displaymath}
       by the definition of $R$ on $\gamma$ and
       \begin{displaymath}
-        R(d[x\to Q], (\gamma n \la X \ra)[x\to Q]) = R(d[x\to Q], \gamma n \la X \ra) = R(d[x\to Q], e[x\to Q])
+        R(d[x\sdef  Q], (\gamma n \la X \ra)[x\sdef  Q]) = R(d[x\sdef  Q], \gamma n \la X \ra) = R(d[x\sdef  Q], e[x\sdef  Q])
       \end{displaymath}
       Which holds with the induction on $e$ in the modified environment.
     \end{subproof}
   \end{enumerate}
   Thus we have that $R$ is well behaved with respect to substitution, that for all $d,M,Q$ with $Q$ simple that 
   \begin{displaymath}
-    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
+    R(d,M)[x\sdef  Q] = R(d[x\sdef  Q], M[x\sdef  Q])
   \end{displaymath}
   holds.
 \end{proof}
@@ -318,13 +320,11 @@ for all $M$. Thus we can perform template resolution exhaustively at compile tim
 
 Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. To that end we extend our notion of types with type variables, in the ML  and Haskell tradition. The evaluation of the runtime term level remains identical, with terms with variable type treated as polymorphic at runtime. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. 
 
-\todo{at least acknowledge the changes in the typing rules, ie for supplying terms less general than required being fine.}
-
 Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is achieved with a known algorithm which produces the most general unifier for all types if one exists. \todo{cite}
 
-We require that all implementations $\tau \{\vec{a}\} n \la X \ra e_1 \st e_2$ appearing inside declared template $\Phi n \cl W \st e_3$ unify, namely there exists some substitution containing exactly those type variables that appear in $\vec{a}$ named $s$ such that $\subst{s}{X} = W$ exactly. Thus for all use sites of $n$, $W$ is a type which is at least as general as all the types that could be replaced with during template resolution.
+We require that all implementations $\tau \{\vec{a}\} n \la X \ra e_1 \st e_2$ appearing inside declared template $\Phi n \cl W \st e_3$ unify, namely there exists some (unique, most general) substitution containing exactly those type variables that appear in $\vec{a}$ named $s$ such that $\subst{s}{X} = W$ exactly. Thus for all use sites of $n$, $W$ is a type which is at least as general as all the types that could be replaced with during template resolution. Requiring that that $s$ be the most general means that it will be found by the matching algorithm if it exists, and requiring that said substitution matches $W$ exactly allows us to proceed without enriching our notion of what type checks. We can continue to check for exact type equality even in the presence of type variables. In a realistic language one would likely want to do said checks modulo some further unification and only require that the expanded implementation unifies with $W$ under some extension of $s$ rather than $s$ exactly. Intuitively this corresponds to allowing resolved templates to be narrower than the overarching type. Extending the type checker to allow such terms would also expose said narrower types to any further type directed passes or optimizations. 
 
-Requiring that the surrounding context type checks with the general type $W$ gives us that the result of template resolution is also well typed should it terminate successfully, but forces the code surrounding a template use to type it as $W$, which may be overly general compared to the set of possible resolutions. This is not very limiting in practice, as it corresponds exactly with the programming patterns around Typeclasses in Haskell, which are not overly limiting for most realistic programs. 
+%% Requiring that the surrounding context type checks with the general type $W$ gives us that the result of template resolution is also well typed should it terminate successfully, but forces the code surrounding a template use to type it as $W$, which may be overly general compared to the set of possible resolutions. This is not very limiting in practice, as it corresponds exactly with the programming patterns around Typeclasses in Haskell, which are not overly limiting for most realistic programs. 
 
 We alter the evaluation rule for $\gamma$ to specialize to the applied type:
 \begin{displaymath}
@@ -367,46 +367,27 @@ We make parallel modifications to the definition of $R$:
   \right.
 \end{displaymath}
 
-\subsection{Eager Resolution}
-
-We extend our prior result to the more general typed setting.
 \begin{lemma}
-  For all environments $d$, term $M$ and simple terms $Q$,
+  For all substitutions $s$, terms $N,Q$ and variables $x$,
   \begin{displaymath}
-    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
-  \end{displaymath}
-  , including cases when both sides diverge or fail to find a template.
-\end{lemma}
-\begin{proof}
-  We prove this by structural induction on the derivation of $R$ on $M$.
-
-  \begin{enumerate}
-  \item Variable, Lambda, Application, Declaration, Implementation.
-    \begin{subproof}
-      Identical to the prior proof.
-    \end{subproof}
-
-  \item Instantiation.
-    \begin{subproof}
-
-      Let $M=\gamma n \la X \ra$. Let $(Y,e) \in d(n)$ unifying first with $\match{X}{Y} = s$. Then
-      \begin{displaymath}
-        R(d,\gamma n \la X \ra)[x\to Q] = R(d,\subst{s}{e})[x\to Q]
-      \end{displaymath}
-      by the definition of $R$ on $\gamma$ and
-      \begin{displaymath}
-        R(d[x\to Q], (\gamma n \la X \ra)[x\to Q]) = R(d[x\to Q], \gamma n \la X \ra) = R(d[x\to Q], \subst{s}{e}[x\to Q])
-      \end{displaymath}
-      Which holds with the induction on $\subst{s}{e}$ in the modified environment. Note that $x$ is a term level variable and $\subst{s,e}$ acts only on type level variables. Thus they commute in general.
-    \end{subproof}
-  \end{enumerate}
-  Thus we have that $R$ is well behaved with respect to substitution, that for all $d,M,Q$ with $Q$ simple that 
-  \begin{displaymath}
-    R(d,M)[x\to Q] = R(d[x\to Q], M[x\to Q])
+    \subst{s}{N}[x \sdef Q] = \subst{s}{N[x\sdef Q]}
   \end{displaymath}
   holds.
+\end{lemma}
+\begin{proof}
+  Term level variables and type level variables are disjoint so the substitutions cannot interact in any way. Thus they commute.
 \end{proof}
 
+\begin{lemma}
+  The same eagerness property:
+  \begin{displaymath}
+    R(d,M)[x\sdef  Q] = R(d[x\sdef  Q], M[x\sdef  Q])
+  \end{displaymath}
+  holds for the extended system for all terms $M$, variables $x$ and simple terms $Q$.
+\end{lemma}
+\begin{proof}
+  The proof is identical to the earlier one, apply commutativity of substitution where necessary.
+\end{proof}
 
 \subsection{Commentary}
 
@@ -414,12 +395,13 @@ With this we recover much of the flavor of Haskell's type classes, but entirely 
 
 \appendix
 \section{Alternate Formulations}
+\todo{I think we should just remove this entirely.}
 
 One could consider other variants of the capturing rules we have chosen. For instance templates might capture both environments, though this would render them largely useless. Alternatively one could consider a formulation which carries both templates around together at runtime, in a manner reminiscent of the dynamic dispatch of some object oriented languages. We show via a simple renaming argument that the version presented here is equivalent to the system above and thus the runtime slowdown is not necessary, though the dynamic dispatch version could be useful for debugging.
 
 \subsection{Full Capturing}
 
-We assume tempate names ($n,n_1,\dots$) are disjoint from term names $x,y,\dots$.
+We assume template names ($n,n_1,\dots$) are disjoint from term names $x,y,\dots$.
 
 In this mode both lambdas and templates capture the current state of both the dynamic (value) and static (template) environments:
 \begin{displaymath}
@@ -564,8 +546,6 @@ The following table contains some example terms and their values under the vario
     & \mathsf{stuck} & V_1 & V_1
   \end{array}
 \end{displaymath}
-
-
 
 %% \printbibliography
 \end{document}
