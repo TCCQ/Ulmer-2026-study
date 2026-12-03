@@ -158,7 +158,7 @@ implCtx decls =
 -- | The implementations recorded for a template name, newest first.
 implDecls :: TCtx Name -> String -> [DDecl Name]
 implDecls tctx name =
-  map (DImpl . fst) (M.findWithDefault [] (testName name) (impls tctx))
+  map DImpl (M.findWithDefault [] (testName name) (impls tctx))
 
 {- | Run an action with a collected template context in hand.  'evalM' always
 starts from 'initEnv', so a test that has collected declarations supplies its
@@ -226,6 +226,18 @@ tests =
         (implDecls tctx "id")
       assertEqual "the older implementation keeps its own name" [zeroImpl]
         (implDecls tctx "zero")
+
+  , testCase "a declaration resets earlier implementations" $ do
+      let oldDecl = DTDec (TDecl (testName "choose", testName "a", con "Nat"))
+          newDecl = DTDec (TDecl (testName "choose", testName "a", con "Bool"))
+          oldImpl = timpl "choose" (DInt 1) (con "Nat") 50
+          newImpl = timpl "choose" (DInt 2) (con "Bool") 51
+      tctx <- implCtx [oldDecl, oldImpl, newDecl, newImpl]
+      assertEqual "only implementations after the redeclaration remain"
+        [newImpl] (implDecls tctx "choose")
+      stale <- implCtx [oldDecl, oldImpl, newDecl]
+      assertLeft "the pre-redeclaration implementation is gone" $
+        withCtx stale (chooseImpl (testName "choose") (con "Nat"))
 
   , testCase "an implementation is chosen for a matching type" $ do
       tctx <- implCtx [zeroImpl]
@@ -308,6 +320,12 @@ tests =
       assertEqual "inc2 expands through inc"
         (DApp (DOp2 (testName "+") (DVar (testName "n")) (DInt 1))
               (DVar (testName "n"))) result
+
+  , testCase "an implementation body sees templates implemented later" $ do
+      -- outer@Nat := @inner[Nat], and inner is implemented only afterwards.
+      tctx <- implCtx [outerUse, innerB]
+      assertEqual "outer resolves inner in the use-site context" (DInt 2)
+        =<< resolved (DTapp (testName "outer") (con "Nat")) tctx
 
   , testCase "an implementation declared in a let reaches its own body" $ do
       let nat = con "Nat"

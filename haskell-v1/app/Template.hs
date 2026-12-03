@@ -19,20 +19,16 @@ import Ast
 blacklist :: Int -> M a -> M a
 blacklist tag act = extend (\(a,b,bl) -> (a,b,tag:bl)) act
 
-applySnapshot :: TCtx Name -> M a -> M a
-applySnapshot snapshot act = do
-  extend (\(s,_,bl) -> (s,snapshot, bl)) act
-
 
 chooseImpl :: TName -> SExp Name -> M ((DExp Name), Int)
 chooseImpl n arg = do
   (tctx, bl) <- gets (\(_,x,bl) -> (x,bl))
-  (impls, (TDecl (_,_,_))) <- case (M.lookup n (impls tctx), M.lookup n (declared tctx)) of
+  impls <- case (M.lookup n (impls tctx), M.lookup n (declared tctx)) of
     (Nothing,_) -> gErr $ "Didn't find any implementation for " ++ show n
     (_,Nothing) -> gErr $ "Didn't find any declartion for " ++ show n
-    (Just y, Just d) -> pure $ (y, d)
-  let applySuitable :: (TImpl Name) -> TCtx Name -> M (Maybe ((DExp Name), Int))
-      applySuitable (TImpl (n', _, body, sBind, tag)) snapshot
+    (Just y, Just _) -> pure y
+  let applySuitable :: (TImpl Name) -> M (Maybe ((DExp Name), Int))
+      applySuitable (TImpl (n', _, body, sBind, tag))
         | n == n' && not (elem tag bl) = do
             maybeSubst <- sMatchMaybe sBind arg
             case maybeSubst of
@@ -40,14 +36,14 @@ chooseImpl n arg = do
               Just totalSubst -> do
                 body' <- sSubstD body totalSubst
                 expanded <- flip extendMsg ("in resolving template " ++ show n ++ " at " ++ show arg) $
-                  (blacklist tag $ applySnapshot snapshot $ templateExpand body')
+                  (blacklist tag $ templateExpand body')
                 pure $ Just (expanded, tag)
         | n == n' = {- blacklisted -} pure Nothing
         | otherwise =
           gErr $ "Timpl context on " ++ show n ++ " points to impl with name " ++ show n'
-  let thread acc (impl, snapshot) = do
+  let thread acc impl = do
         acc' <- acc
-        x <- applySuitable impl snapshot
+        x <- applySuitable impl
         pure $ acc' <|> x
   mExpansion <- foldl' thread (pure Nothing) impls
   case mExpansion of
@@ -56,13 +52,15 @@ chooseImpl n arg = do
 
 insertDecl :: (DDecl Name) -> M a -> M a
 insertDecl (DTDec d@(TDecl (name, _, _))) act = do
-  let update (sc,x,bl) = (sc, x { declared = M.insert name d (declared x)}, bl)
+  let update (sc,x,bl) =
+        (sc, x { declared = M.insert name d (declared x)
+               , impls = M.delete name (impls x) }, bl)
   extend update act
 insertDecl (DImpl d@(TImpl (name, _, _, _, _))) act = do
   (s@(SCtx sctx), tctx, bl) <- get
   ctx' <- case (M.lookup name sctx, M.lookup name (declared tctx)) of
     (Nothing, Just _) ->
-      let impls' = M.insertWith (++) name [(d, tctx)] (impls tctx)
+      let impls' = M.insertWith (++) name [d] (impls tctx)
       in pure (s, tctx { impls = impls' }, bl)
     (Just _, _) -> gErr $ "Name " ++ show name ++ " appears in both tctx and sctx."
     (_, Nothing) -> gErr $ "Name " ++ show name ++ " implemented but not declared"

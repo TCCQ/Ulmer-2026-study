@@ -237,13 +237,13 @@ tests =
           ]
           (DInt 0))
 
-  , testCase "conflicting template redeclaration is rejected" $
-      assertTypeLeft "declarations disagree" $
+  , testCase "conflicting template redeclaration replaces the earlier one" $
+      assertType "the later declaration is current" stringType $
         typecheck (DProgram
           [ DTDec (TDecl (testName "t", testName "a", intType))
           , DTDec (TDecl (testName "t", testName "a", stringType))
           ]
-          (DInt 0))
+          (DTapp (testName "t") intType))
 
   , testCase "implementation requires a prior declaration" $
       assertTypeLeft "implementation without a declaration" $

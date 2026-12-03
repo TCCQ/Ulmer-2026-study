@@ -59,7 +59,7 @@ tests =
            , "f(3)"
            ]) (DValInt 16)
 
-  , testCase "an implementation captures both environments" $
+  , testCase "an implementation captures values but sees the current templates" $
       assertRun
         (unlines
            [ "dec helper[h]: Int;"
@@ -70,7 +70,7 @@ tests =
            , "val x = 100;"
            , "imp helper[()] = 20;"
            , "@f[Bool](true)"
-           ]) (DValInt 11)
+           ]) (DValInt 21)
 
   , testCase "repeated patterns and latest-matching selection" $ do
       assertRun

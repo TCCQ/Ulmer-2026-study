@@ -139,17 +139,11 @@ instance TypeCheck (DDecl Name) where
   typecheck (DBind n rhs) = do
     (t, rhs') <- typecheck rhs
     pure (t, DBind n rhs')
-  typecheck e@(DTDec d@(TDecl (n, an, rt))) = do
-    tctx <- gets tCtx
+  typecheck e@(DTDec (TDecl (_, an, rt))) = do
     let freeVars = (nub $ freeS rt) \\ [an]
     unless (null freeVars) $
       gErr $ "Template return type contains free variables\n" ++ (render $ pp e)
-    case M.lookup n $ declared tctx of
-      Nothing -> pure (rt, e)
-      Just priorD -> do
-        unless (priorD == d) $
-          gErr $ "Template doesn't match prior decl\n" ++ (render $ pp priorD) ++ "verus new decl\n" ++ (render $ pp d)
-        pure (rt, e)
+    pure (rt, e)
   typecheck e@(DImpl imp@(TImpl (n, _, b, sArg, _))) = do
     tctx <- gets tCtx
     decl@(TDecl (_, an, rt)) <- case M.lookup n (declared tctx) of
@@ -175,11 +169,12 @@ instance TypeCheck (DProgram Name) where
 insertDecl :: ((SExp Name), (DDecl Name)) -> TT a -> TT a
 insertDecl (t, (DBind n _)) act = extend (insertName n t) act
 insertDecl (_, (DTDec dec@(TDecl (n, _, _)))) act =
-  let helper1 x = x { declared = M.insert n dec (declared x) }
+  let helper1 x = x { declared = M.insert n dec (declared x)
+                    , impls = M.delete n (impls x) }
       helper2 x = x { tCtx = helper1 (tCtx x) }
   in extend helper2 act
 insertDecl (_, (DImpl impl@(TImpl (n, _, _, _, _)))) act =
-  let helper1 x = x { impls = M.insertWith (++) n [(impl, x)] (impls x) }
+  let helper1 x = x { impls = M.insertWith (++) n [impl] (impls x) }
       helper2 x = x { tCtx = helper1 (tCtx x) }
   in extend helper2 act
 
