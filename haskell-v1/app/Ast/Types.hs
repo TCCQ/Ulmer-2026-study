@@ -61,7 +61,6 @@ data DDecl n
   = DBind n (DExp n)
   | DTDec (TDecl n)
   | DImpl (TImpl n)
-  | DLocal [(DDecl n)] [(DDecl n)]
   deriving (Show, Eq)
 
 data DProgram n

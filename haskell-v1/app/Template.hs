@@ -67,58 +67,17 @@ insertDecl (DImpl d@(TImpl (name, _, _, _, _))) act = do
     (Just _, _) -> gErr $ "Name " ++ show name ++ " appears in both tctx and sctx."
     (_, Nothing) -> gErr $ "Name " ++ show name ++ " implemented but not declared"
   extend (const ctx') act
-insertDecl (DLocal ds bs) act = do
-  let helper1 [] act = do
-          x <- act
-          pure ([], x)
-      helper1 (d:ds) act = do
-          (ds', act') <- insertDecl d (helper1 ds act)
-          pure (d:ds', act')
-  (_, (bs', ())) <- helper1 ds $ helper1 bs $ pure ()
-  foldr insertDecl act bs'
 insertDecl (DBind _ _) act = act
 
 class Expandable d where
   templateExpand :: d -> M d
 
-{-
-Idea is to preserve the ordering of decls, but promote each dbind to
-be visible anywhere any following impl might be visible
-(transitively). Specifically we promote any prefix of dbinds in the
-private block to the enclosing block, keep the subsequent span of
-tdecls/timpls in the private, and push any dbinds in the tail down
-into the public block.
-
-We rely on the tags on names to prevent this visibility promotion from
-affecting any code that should not be able to see it.
--}
 expandDecl :: DDecl Name -> M [DDecl Name]
 expandDecl t@(DTDec _) = pure [t]
 expandDecl e@(DImpl _) = pure [e] --don't do any expansion eagerly
 expandDecl   (DBind n e) = do
   x <- DBind n <$> templateExpand e
   pure [x]
-expandDecl (DLocal ds bs) = do
-  let helper1 [] act = do
-        x <- act
-        pure ([], x)
-      helper1 (d:ds) act = do
-        d' <- expandDecl d
-        (ds', act') <- foldr insertDecl (helper1 ds act) d'
-        pure (d'++ds', act')
-  let helper2 ds act = foldr insertDecl act ds
-  (dse, ()) <- helper1 ds $ pure ()
-  let isLocal (DBind _ _) = True
-      isLocal _ = False
-  let (localPrefix, rest) = span isLocal dse
-  let (privPrefix, maybeLocal) = span (not . isLocal) rest
-  if null maybeLocal
-    then do
-    (bse, ()) <- helper2 privPrefix $ helper1 bs (pure ())
-    pure $ localPrefix ++ [DLocal privPrefix bse]
-    else do
-    l' <- helper2 privPrefix $ expandDecl (DLocal maybeLocal bs)
-    pure $ localPrefix ++ l'
 
 instance Expandable (DExp Name) where
   templateExpand (DInt i) = pure (DInt i)
@@ -193,12 +152,6 @@ stripDecl (DImpl _) = pure []
 stripDecl (DBind n rhs) = do
   rhs' <- strip rhs
   pure [DBind n rhs']
-stripDecl (DLocal ds bs) = do
-  ds' <- concat <$> mapM stripDecl ds
-  bs' <- concat <$> mapM stripDecl bs
-  if null ds' && null bs'
-    then pure []
-    else pure [DLocal ds' bs']
 
 stripProgram :: MonadFail m => DProgram Name -> m (DProgram Name)
 stripProgram (DProgram ds main) = do

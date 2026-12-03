@@ -73,27 +73,8 @@ tests =
         (Just (DValInt 10)) (lookup (testName "x") original)
       assertEqual "result extends the original" original (tail result)
 
-  , testCase "local exports preserve order and private closures" $ do
+  , testCase "empty declaration list returns the environment" $ do
       let original = [(testName "hidden", DValInt 100)]
-          private = [DBind (testName "hidden") (DInt 10)]
-          public =
-            [ DBind (testName "f")
-                (DLam (testName "x", anyType) (DVar (testName "hidden")))
-            , DBind (testName "y") (DVar (testName "hidden"))
-            , DBind (testName "y")
-                (DOp2 (testName "+") (DVar (testName "y")) (DInt 1))
-            ]
-      result <- unwrap "evaluating the local" $
-        d2eclEvaluate (DLocal private public) original
-      assertEqual "private binding is not exported"
-        (Just (DValInt 100)) (lookup (testName "hidden") result)
-      assertEqual "latest y wins" (Just (DValInt 11)) (lookup (testName "y") result)
-      assertValue "closure captured the private binding" (DValInt 10) $
-        d2expEvaluate (DApp (DVar (testName "f")) (DInt 0)) result
-      emptyLocal <- unwrap "evaluating a local with no bindings" $
-        d2eclEvaluate (DLocal private []) original
-      assertEqual "local with no bindings returns the original"
-        original emptyLocal
       emptyList <- unwrap "evaluating an empty declaration list" $
         d2eclistEvaluate [] original
       assertEqual "empty declaration list returns the original"

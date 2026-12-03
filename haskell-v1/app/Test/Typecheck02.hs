@@ -53,26 +53,6 @@ tests =
       assertSourceType "dec answer[u]: Int; @answer[()]" intType
       assertSourceType "dec f[a]: a -> a; @f[String](\"ok\")" stringType
 
-  , testCase "local exports and captures" $ do
-      assertSourceType
-        (unlines
-           [ "local"
-           , "  val hidden = 1;"
-           , "  dec helper[h]: Int;"
-           , "  imp helper[()] = hidden"
-           , "in"
-           , "  val exposed = lam (u: ()) => @helper[()];"
-           , "  dec public[p]: () -> Int;"
-           , "  imp public[()] = exposed"
-           , "end;"
-           , "@public[()]()"
-           ]) intType
-      assertSourceType
-        "val x = 1; local val x = true in val y = x end; (x, y).1" boolType
-      assertSourceLeft "local val hidden = 1 in val ok = 2 end; hidden"
-      assertSourceLeft
-        "local dec helper[h]: Int; imp helper[()] = 1 in val ok = 2 end; @helper[()]"
-
   , testCase "nested static binders do not capture" $ do
       assertSourceType
         (unlines

@@ -107,10 +107,6 @@ sSubstDecl (DImpl (TImpl (n, ns, b, sa, tag))) ctx = do
   sa' <- sSubst sa ctx
   b' <- sSubstD b ctx
   pure (DImpl (TImpl (n, ns, b', sa', tag)))
-sSubstDecl (DLocal ds bs) ctx = do
-  ds' <- mapM (flip sSubstDecl ctx) ds
-  bs' <- mapM (flip sSubstDecl ctx) bs
-  pure (DLocal ds' bs')
 
 freeS :: Eq n => (SExp n) -> [n]
 freeS (SCon _ as) = nub $ as >>= freeS
@@ -155,7 +151,6 @@ renameDDecl target target' = go
     go (DTDec d) = pure $ DTDec d
     go (DImpl (TImpl (n, ns, b, ps, t))) =
       DImpl . (\b' -> TImpl (n, ns, b', ps, t)) <$> renameDExp target target' b
-    go (DLocal ps qs) = DLocal <$> mapM go ps <*> mapM go qs
 
 -- reserved ops -------------------------------------------------
 

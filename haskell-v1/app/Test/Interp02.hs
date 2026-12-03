@@ -119,30 +119,6 @@ tests =
            , "@outer[Int]()"
            ]) (DValInt 16)
 
-  , testCase "local exports capture private environments" $ do
-      assertRun
-        (unlines
-           [ "dec helper[h]: Int;"
-           , "imp helper[()] = 1;"
-           , "local"
-           , "  val hidden = 40;"
-           , "  imp helper[()] = 2"
-           , "in"
-           , "  val f = lam (u: ()) => hidden + @helper[()];"
-           , "  dec public[p]: () -> Int;"
-           , "  imp public[()] = f"
-           , "end;"
-           , "(@public[()](), @helper[()])"
-           ]) (DValTupl [DValInt 42, DValInt 1])
-      -- A closure exported from a local keeps the private template.
-      assertRun
-        (unlines
-           [ "dec private[t]: Int;"
-           , "local val secret = 1; imp private[()] = 2"
-           , "in val public = lam (u: ()) => secret + @private[()] end;"
-           , "public()"
-           ]) (DValInt 3)
-
   , testCase "unused static arguments and an alias" $ do
       assertRun "dec x[u]: Int; imp x[()] = 42; (@x[()], @x[()])"
         (DValTupl [DValInt 42, DValInt 42])

@@ -309,17 +309,4 @@ tests =
   , testCase "program declaration errors are rejected" $
       assertTypeLeft "bind names an unknown" $
         typecheck (DProgram [DBind (testName "x") (DVar (testName "missing"))] (DInt 0))
-
-  , testCase "local exports are visible to the body" $
-      assertType "exported binding" intType $
-        typecheck (DProgram
-          [ DLocal [DBind (testName "hidden") (DStr "s")]
-                   [DBind (testName "exported") (DInt 1)] ]
-          (DVar (testName "exported")))
-
-  , testCase "local private bindings do not escape" $
-      assertTypeLeft "private binding is not visible" $
-        typecheck (DProgram
-          [ DLocal [DBind (testName "hidden") (DInt 1)] [] ]
-          (DVar (testName "hidden")))
   ]

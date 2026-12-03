@@ -154,23 +154,6 @@ instance Bind DDecl where
       body' <- bodyact
       pure (pat', body')
     pure (DImpl (TImpl (n', nvs', b', pat', tag)))
-  stitch (DLocal privs pubs) = do
-    let helper1 [] body = do
-          b' <- body
-          pure ([], b')
-        helper1 (d:ds) body = do
-          d' <- stitch d
-          (ds', b') <- insertDecl d' $ helper1 ds body
-          pure (d':ds', b')
-    (privs', (pubs', ())) <- helper1 privs (helper1 pubs (pure ()))
-
-    -- let helper1 (ds', acc) d = do
-    --       d' <- stitch d
-    --       x' <- insertDecl d' acc
-    --       pure (d':ds', x')
-    --     init1 = ([], mapM stitch pubs)
-    -- (privs', pubs') <- foldr helper1 init1 privs
-    pure (DLocal privs' pubs')
 
 insertDecl :: DDecl Name -> BM a -> BM a
 insertDecl (DBind (n,i) _) act = do
@@ -182,8 +165,6 @@ insertDecl (DTDec d@(TDecl ((n,i), _, _))) act = do
       helper2 x = x { t = helper1 (t x) }
   extend helper2 act
 insertDecl (DImpl _) act = act
-insertDecl (DLocal _ pubs) act =
-  foldr insertDecl act pubs
 
 bindProgram :: DProgram String -> Either Error (Int, DProgram Name)
 bindProgram prog =

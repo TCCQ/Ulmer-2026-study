@@ -235,10 +235,7 @@ tests =
         (DLet [DBind "x" (DInt 1)] (Just (DVar "x")))
         (pe "let val x = 1 in x end")
 
-  , testCase "local blocks and unit static arguments" $ do
-      expectProgram "local in end\n0" $ \program ->
-        assertEqual "an empty local" (DProgram [DLocal [] []] (DInt 0))
-          program
+  , testCase "unit static arguments" $ do
       expectProgram "dec x[u]: Int; imp x[()] = 1;\n0" $ \program ->
         case program of
           DProgram [DTDec (TDecl (declName, declArg, declSig)),
@@ -344,7 +341,6 @@ tests =
             , "imp f[] = 1"
             , "dec f[a]: a[Int]"
             , "dec f[a]: a[]"
-            , "local val x = 1 end"
             , ";"
             , "val x = 1;;"
             ] $ \source ->

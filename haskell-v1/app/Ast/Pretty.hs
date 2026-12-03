@@ -75,10 +75,6 @@ instance (Pretty n, Eq n) => Pretty (DDecl n) where
   pp (DBind n b) = text "val" <+> pp n <+> char '=' <+> pp b
   pp (DTDec t) = pp t
   pp (DImpl t) = pp t
-  pp (DLocal bs ds) =
-    hang (text "local") 2 (vcat $ punctuate semi (map pp bs)) $+$
-    hang (text "in") 2 ((vcat $ punctuate semi (map pp ds))) $+$
-    text "end"
 
 instance (Pretty n, Eq n) => Pretty (DProgram n) where
   pp (DProgram binds body) = (sep (punctuate semi $ pp <$> binds) <> semi) $+$ pp body

@@ -141,10 +141,6 @@ d2eclEvaluate decl denv = case decl of
   DBind n e -> do
     v <- d2expEvaluate e denv
     pure ((n, v) : denv)
-  DLocal declsImpl declsBind -> do
-    denvHead <- d2eclistEvaluate declsImpl denv
-    denvBody <- d2eclistEvaluate declsBind denvHead
-    pure (take (length denvBody - length denvHead) denvBody ++ denv)
   t@(DTDec _) ->
     gErr $ "Template Decl " ++ show t ++ " cannot be interpreted"
   t@(DImpl _) ->

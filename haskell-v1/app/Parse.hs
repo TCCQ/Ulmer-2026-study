@@ -137,7 +137,7 @@ identTail = satisfy (\c -> isAlphaNum c || c == '_' || c == '$')
 reserved :: [String]
 reserved =
   [ "lam", "fix", "if", "then", "else", "let", "in", "end"
-  , "val", "dec", "imp", "local", "true", "false"
+  , "val", "dec", "imp", "true", "false"
   ]
 
 -- | A name: a letter or underscore followed by letters, digits, @_@ or @$@.
@@ -342,23 +342,12 @@ parseImp (n, ps) = withStatic ps $ do
   tag <- freshTag
   pure $ DImpl (TImpl (n, ps, body, pats, tag))
 
--- | A local block, whose private declarations do not escape.
-parseLocal :: Stream s Identity Char => P s (DDecl String)
-parseLocal = do
-  kwOnly "local"
-  priv <- parseDecls
-  kwOnly "in"
-  pub <- parseDecls
-  kwOnly "end"
-  pure $ DLocal priv pub
-
 {- | A declaration of any kind.  Each head is read behind a 'try' so that a
 mistake in a body or a signature is reported where it happened.
 -}
 parseDecl :: Stream s Identity Char => P s (DDecl String)
 parseDecl =
-  try parseLocal
-    <|> (try decHead >>= parseDec)
+  (try decHead >>= parseDec)
     <|> (try impHead >>= parseImp)
     <|> try parseBind
 
