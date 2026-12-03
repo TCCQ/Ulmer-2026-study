@@ -24,22 +24,22 @@ applySnapshot snapshot act = do
   extend (\(s,_,bl) -> (s,snapshot, bl)) act
 
 
-chooseImpl :: TName -> [(SExp Name)] -> M ((DExp Name), Int)
-chooseImpl n args = do
+chooseImpl :: TName -> SExp Name -> M ((DExp Name), Int)
+chooseImpl n arg = do
   (tctx, bl) <- gets (\(_,x,bl) -> (x,bl))
   (impls, (TDecl (_,_,_))) <- case (M.lookup n (impls tctx), M.lookup n (declared tctx)) of
     (Nothing,_) -> gErr $ "Didn't find any implementation for " ++ show n
     (_,Nothing) -> gErr $ "Didn't find any declartion for " ++ show n
     (Just y, Just d) -> pure $ (y, d)
   let applySuitable :: (TImpl Name) -> TCtx Name -> M (Maybe ((DExp Name), Int))
-      applySuitable (TImpl (n', _, body, sBinds, tag)) snapshot
+      applySuitable (TImpl (n', _, body, sBind, tag)) snapshot
         | n == n' && not (elem tag bl) = do
-            maybeSubst <- sMatchMaybe (STuple sBinds) (STuple args)
+            maybeSubst <- sMatchMaybe sBind arg
             case maybeSubst of
               Nothing -> pure Nothing
               Just totalSubst -> do
                 body' <- sSubstD body totalSubst
-                expanded <- flip extendMsg ("in resolving template " ++ show n ++ " at " ++ show args) $
+                expanded <- flip extendMsg ("in resolving template " ++ show n ++ " at " ++ show arg) $
                   (blacklist tag $ applySnapshot snapshot $ templateExpand body')
                 pure $ Just (expanded, tag)
         | n == n' = {- blacklisted -} pure Nothing
@@ -51,7 +51,7 @@ chooseImpl n args = do
         pure $ acc' <|> x
   mExpansion <- foldl' thread (pure Nothing) impls
   case mExpansion of
-    Nothing -> gErr $ "No matching impl for " ++ show n ++ " at " ++ show args ++ " in " ++ show tctx
+    Nothing -> gErr $ "No matching impl for " ++ show n ++ " at " ++ show arg ++ " in " ++ show tctx
     Just body -> pure body
 
 insertDecl :: (DDecl Name) -> M a -> M a
@@ -151,8 +151,8 @@ instance Expandable (DExp Name) where
           pure (d'++ds', act')
     (ds', body') <- helper1 ds $ traverse templateExpand body
     pure $ DLet ds' body'
-  templateExpand (DTapp n ts) =
-    fst <$> chooseImpl n ts
+  templateExpand (DTapp n t) =
+    fst <$> chooseImpl n t
 
 instance Expandable (DProgram Name) where
   templateExpand (DProgram ds body) = do

@@ -49,8 +49,8 @@ tests =
            , "imp{x,y} id[(x,y)] = lam (pair: (x,y)) => pair;"
            , "@id[(Int,Bool)](1, true).1"
            ]) boolType
-      assertSourceType "dec answer: Int; imp answer = 42; @answer" intType
-      assertSourceType "dec answer: Int; @answer[]" intType
+      assertSourceType "dec answer[u]: Int; imp answer[()] = 42; @answer[()]" intType
+      assertSourceType "dec answer[u]: Int; @answer[()]" intType
       assertSourceType "dec f[a]: a -> a; @f[String](\"ok\")" stringType
 
   , testCase "local exports and captures" $ do
@@ -58,20 +58,20 @@ tests =
         (unlines
            [ "local"
            , "  val hidden = 1;"
-           , "  dec helper: Int;"
-           , "  imp helper = hidden"
+           , "  dec helper[h]: Int;"
+           , "  imp helper[()] = hidden"
            , "in"
-           , "  val exposed = lam (u: ()) => @helper;"
-           , "  dec public: () -> Int;"
-           , "  imp public = exposed"
+           , "  val exposed = lam (u: ()) => @helper[()];"
+           , "  dec public[p]: () -> Int;"
+           , "  imp public[()] = exposed"
            , "end;"
-           , "@public()"
+           , "@public[()]()"
            ]) intType
       assertSourceType
         "val x = 1; local val x = true in val y = x end; (x, y).1" boolType
       assertSourceLeft "local val hidden = 1 in val ok = 2 end; hidden"
       assertSourceLeft
-        "local dec helper: Int; imp helper = 1 in val ok = 2 end; @helper"
+        "local dec helper[h]: Int; imp helper[()] = 1 in val ok = 2 end; @helper[()]"
 
   , testCase "nested static binders do not capture" $ do
       assertSourceType
@@ -97,7 +97,7 @@ tests =
 
   , testCase "expression errors" $
       forM_ [ "x"
-            , "@unknown"
+            , "@unknown[()]"
             , "1(true)"
             , "(lam (x: Int) => x)(false)"
             , "if 1 then 2 else 3"
@@ -117,19 +117,19 @@ tests =
         assertSourceLeft source
 
   , testCase "declaration errors" $
-      forM_ [ "imp missing = 1;\n0"
+      forM_ [ "imp missing[()] = 1;\n0"
             , "dec f[a]: a -> a; imp f[Int] = lam (x: Bool) => x;\n0"
             , "dec f[a]: a -> a; imp{a} f[a] = lam (x: a) => 1;\n0"
             , "dec f[a]: a -> a; imp{a} f[a] = lam (x: a) => x + 1;\n0"
-            , "dec f[a]: a -> a; imp f = lam (x: Int) => x;\n0"
-            , "dec f[a]: a -> a; imp f[Int,Bool] = 1;\n0"
-            , "dec f: list[Int,Bool];\n0"
+            , "dec f[a]: a -> a; imp f[()] = lam (x: Int) => x;\n0"
+            , "dec f[a]: a -> a; imp f[Int] = 1;\n0"
+            , "dec f[a]: a -> b;\n0"
             ] $ \source ->
         assertSourceLeft source
 
   , testCase "type application errors" $
-      -- srcgen2 also rejects @f, @f[] and @f[Int,Bool] against a declaration
-      -- dec f[a]: a -> a, but this checker does not enforce arity.
+      -- The concrete syntax requires exactly one bracketed static argument, so
+      -- arity mismatches are syntax errors; this remains a type mismatch.
       assertSourceLeft "dec f[a]: a -> a; @f[Int](false)"
 
   , testCase "direct syntax-tree validation" $ do

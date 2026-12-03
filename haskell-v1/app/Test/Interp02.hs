@@ -37,48 +37,48 @@ tests =
   , testCase "a lambda captures both environments" $
       assertRun
         (unlines
-           [ "dec value: Int;"
-           , "imp value = 10;"
+           [ "dec value[v]: Int;"
+           , "imp value[()] = 10;"
            , "val x = 1;"
-           , "val f = lam (u: ()) => x + @value;"
+           , "val f = lam (u: ()) => x + @value[()];"
            , "val x = 100;"
-           , "imp value = 20;"
-           , "(f(), @value, x)"
+           , "imp value[()] = 20;"
+           , "(f(), @value[()], x)"
            ]) (DValTupl [DValInt 11, DValInt 20, DValInt 100])
 
   , testCase "a fix captures both environments" $
       assertRun
         (unlines
-           [ "dec step: Int;"
-           , "imp step = 2;"
+           [ "dec step[s]: Int;"
+           , "imp step[()] = 2;"
            , "val initial = 10;"
            , "val f = fix loop(n: Int): Int -> Int =>"
-           , "  if n == 0 then initial else @step + loop(n - 1);"
+           , "  if n == 0 then initial else @step[()] + loop(n - 1);"
            , "val initial = 100;"
-           , "imp step = 20;"
+           , "imp step[()] = 20;"
            , "f(3)"
            ]) (DValInt 16)
 
   , testCase "an implementation captures both environments" $
       assertRun
         (unlines
-           [ "dec helper: Int;"
-           , "imp helper = 10;"
+           [ "dec helper[h]: Int;"
+           , "imp helper[()] = 10;"
            , "val x = 1;"
            , "dec f[a]: a -> Int;"
-           , "imp{a} f[a] = lam (ignored: a) => x + @helper;"
+           , "imp{a} f[a] = lam (ignored: a) => x + @helper[()];"
            , "val x = 100;"
-           , "imp helper = 20;"
+           , "imp helper[()] = 20;"
            , "@f[Bool](true)"
            ]) (DValInt 11)
 
   , testCase "repeated patterns and latest-matching selection" $ do
       assertRun
         (unlines
-           [ "dec choose[a,b]: () -> Int;"
-           , "imp{x,y} choose[x,y] = lam (u: ()) => 1;"
-           , "imp{x} choose[x,x] = lam (u: ()) => 2;"
-           , "(@choose[Int,Bool](), @choose[Int,Int]())"
+           [ "dec choose[p]: () -> Int;"
+           , "imp{x,y} choose[(x,y)] = lam (u: ()) => 1;"
+           , "imp{x} choose[(x,x)] = lam (u: ()) => 2;"
+           , "(@choose[(Int,Bool)](), @choose[(Int,Int)]())"
            ]) (DValTupl [DValInt 1, DValInt 2])
       assertRun
         (unlines
@@ -122,29 +122,29 @@ tests =
   , testCase "local exports capture private environments" $ do
       assertRun
         (unlines
-           [ "dec helper: Int;"
-           , "imp helper = 1;"
+           [ "dec helper[h]: Int;"
+           , "imp helper[()] = 1;"
            , "local"
            , "  val hidden = 40;"
-           , "  imp helper = 2"
+           , "  imp helper[()] = 2"
            , "in"
-           , "  val f = lam (u: ()) => hidden + @helper;"
-           , "  dec public: () -> Int;"
-           , "  imp public = f"
+           , "  val f = lam (u: ()) => hidden + @helper[()];"
+           , "  dec public[p]: () -> Int;"
+           , "  imp public[()] = f"
            , "end;"
-           , "(@public(), @helper)"
+           , "(@public[()](), @helper[()])"
            ]) (DValTupl [DValInt 42, DValInt 1])
       -- A closure exported from a local keeps the private template.
       assertRun
         (unlines
-           [ "dec private: Int;"
-           , "local val secret = 1; imp private = 2"
-           , "in val public = lam (u: ()) => secret + @private end;"
+           [ "dec private[t]: Int;"
+           , "local val secret = 1; imp private[()] = 2"
+           , "in val public = lam (u: ()) => secret + @private[()] end;"
            , "public()"
            ]) (DValInt 3)
 
-  , testCase "zero-argument templates and an alias" $ do
-      assertRun "dec x: Int; imp x = 42; (@x, @x[])"
+  , testCase "unused static arguments and an alias" $ do
+      assertRun "dec x[u]: Int; imp x[()] = 42; (@x[()], @x[()])"
         (DValTupl [DValInt 42, DValInt 42])
       assertRun
         (unlines
@@ -157,7 +157,7 @@ tests =
       assertLeft "an unknown variable" $
         d2expEvaluateNil (DVar (testName "unknown"))
       assertLeft "an unknown template use" $
-        d2expEvaluateNil (DTapp (testName "missing") [])
+        d2expEvaluateNil (DTapp (testName "missing") (STuple []))
       assertLeft "applying a non-function" $
         d2expEvaluateNil (DApp (DInt 1) (DInt 2))
       assertLeft "an if on a non-boolean" $
@@ -180,5 +180,5 @@ tests =
       assertLeft "projecting past the end of a tuple" $
         d2expEvaluateNil (DProj 1 (DTuple [DInt 1]))
       assertLeft "a static application cannot be interpreted" $
-        d2expEvaluateNil (DTapp (testName "f") [])
+        d2expEvaluateNil (DTapp (testName "f") (STuple []))
   ]

@@ -40,15 +40,16 @@ data DExp n
   | DTuple [(DExp n)]
   | DProj Int (DExp n)
   | DLet [DDecl n] (Maybe (DExp n))
-  | DTapp n [(SExp n)] -- type applications on template
+  | DTapp n (SExp n) -- template use with its static argument
   deriving (Show, Eq)
 
-newtype TDecl n = TDecl (n, [n], (SExp n))
-  -- name, arg var names, output type over arg names
+newtype TDecl n = TDecl (n, n, (SExp n))
+  -- name, static parameter name, output type over that name
   deriving (Show, Eq)
 
-newtype TImpl n = TImpl (n, [n], (DExp n), [(SExp n)], Int)
-  -- name, type var names that can appear in binds, body, type binds in order, tag
+newtype TImpl n = TImpl (n, [n], (DExp n), SExp n, Int)
+  -- name, type var names that can appear in the pattern/body, body, static
+  -- pattern, tag
   deriving (Show)
 
 instance Eq (TImpl n) where

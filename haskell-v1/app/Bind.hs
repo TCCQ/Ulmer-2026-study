@@ -123,8 +123,8 @@ instance Bind DExp where
     d' <- stitch d
     (DLet ds' mb') <- insertDecl d' $ stitch (DLet ds mb)
     pure (DLet (d':ds') mb')
-  stitch (DTapp n as) =
-    DTapp <$> fetchT n <*> mapM stitch as
+  stitch (DTapp n arg) =
+    DTapp <$> fetchT n <*> stitch arg
 
 instance Bind DDecl where
   stitch (DBind n r) = do
@@ -132,17 +132,13 @@ instance Bind DDecl where
     i <- fresh
     let n' = (n, i)
     pure $ (DBind n' r')
-  stitch (DTDec (TDecl (n, as, rt))) = do
+  stitch (DTDec (TDecl (n, a, rt))) = do
     i <- fresh
     let n' = (n,i)
-    let helper1 [] rt = do
-          rt' <- stitch rt
-          pure ([], rt')
-        helper1 (a:as) rt = do
-          (a', (as', rt')) <- insertS a $ helper1 as rt
-          pure (a':as', rt')
-    (as', rt') <- helper1 as rt
-    let td' = TDecl (n', as', rt')
+    let helper1 a rt = do
+          insertS a $ stitch rt
+    (a', rt') <- helper1 a rt
+    let td' = TDecl (n', a', rt')
     pure (DTDec td')
   stitch (DImpl (TImpl (n, nvs, b, as, tag))) = do
     (TDecl (n', _, _)) <- fetchDecl n
@@ -151,13 +147,13 @@ instance Bind DDecl where
               (v', (vs', ac')) <- insertS v acc
               pure (v':vs', ac'))
           (do x <- act; pure ([],x)) nvs
-    let bindPatterns = mapM stitch as
+    let bindPatterns = stitch as
     let bodyact = stitch b
-    (nvs', (pats', b')) <- withVars $ do
-      pats' <- bindPatterns
+    (nvs', (pat', b')) <- withVars $ do
+      pat' <- bindPatterns
       body' <- bodyact
-      pure (pats', body')
-    pure (DImpl (TImpl (n', nvs', b', pats', tag)))
+      pure (pat', body')
+    pure (DImpl (TImpl (n', nvs', b', pat', tag)))
   stitch (DLocal privs pubs) = do
     let helper1 [] body = do
           b' <- body

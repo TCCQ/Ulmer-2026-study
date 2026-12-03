@@ -6,7 +6,7 @@ adapted where they have to be:
 
 * type names are @Int@, @Bool@ and @String@ (srcgen2: @sint@, @bool@,
   @string@);
-* @f[]@ is written @\@f[]@, because a static application needs the @\@@;
+* a static application @f[T]@ is written @\@f[T]@, because it needs the @\@@;
 * the annotation on @fix@ is the whole function type
   (@fix f(n: Int): Int -> Int@), not just the return type;
 * parenthesised type constructors (@list(Int)@) are not part of the grammar,
@@ -73,9 +73,9 @@ tests =
       -- The same names inside a declaration are static variables instead.
       expectProgram "dec f[a]: (a,)\n0" $ \program ->
         case program of
-          DProgram [DTDec (TDecl (name, args, signature))] _ -> do
+          DProgram [DTDec (TDecl (name, arg, signature))] _ -> do
             assertEqual "declaration name" "f" name
-            assertEqual "declaration parameters" ["a"] args
+            assertEqual "declaration parameter" "a" arg
             assertEqual "a is a static variable in scope" (STuple [SVar "a"])
               signature
           _ -> ioError (userError "unexpected program shape")
@@ -118,7 +118,7 @@ tests =
         (pe "-7 % +3")
       -- The modulo implementation from the reference library.
       expectProgram
-        "dec f1_mod: (Int, Int) -> Int;\nimp f1_mod = lam (xy: (Int, Int)) => xy.0 % xy.1\n0"
+        "dec f1_mod[u]: (Int, Int) -> Int;\nimp f1_mod[()] = lam (xy: (Int, Int)) => xy.0 % xy.1\n0"
         $ \program ->
           case program of
             DProgram [_, DImpl (TImpl (_, _, DLam _ body, _, _))] _ ->
@@ -128,7 +128,7 @@ tests =
 
   , testCase "calls, tuples and postfix order" $ do
       assertParses "a call, then a projection, then another call"
-        (DApp (DProj 0 (DApp (DTapp "f" [SCon "Int" []]) (DVar "x")))
+        (DApp (DProj 0 (DApp (DTapp "f" (SCon "Int" [])) (DVar "x")))
               (DVar "y"))
         (pe "@f[Int](x).0(y)")
       assertParses "f() applies to the empty tuple"
@@ -140,8 +140,8 @@ tests =
       assertParses "f(x,y,) is a two-tuple argument"
         (DApp (DVar "f") (DTuple [DVar "x", DVar "y"])) (pe "f(x,y,)")
       assertParses "a static application needs the @"
-        (DTapp "f" []) (pe "@f[]")
-      assertParseError "f[] without @ is a syntax error" (pe "f[]")
+        (DTapp "f" (SCon "Int" [])) (pe "@f[Int]")
+      assertParseError "f[Int] without @ is a syntax error" (pe "f[Int]")
 
   , testCase "lexical rules" $ do
       assertParses "tab escape" (DStr "a\tb") (pe "\"a\\tb\"")
@@ -153,7 +153,7 @@ tests =
       assertParses "a comment between tokens"
         (DOp2 "+" (DInt 1) (DInt 2)) (pe "1 + 2 # trailing")
       assertParses "@foo$bar is one name"
-        (DTapp "foo$bar" []) (pe "@foo$bar")
+        (DTapp "foo$bar" (SCon "Int" [])) (pe "@foo$bar[Int]")
       assertParses "true is a literal" (DBool True) (pe "true")
       assertParses "false is a literal" (DBool False) (pe "false")
       assertParses "true$ is an ordinary variable"
@@ -172,19 +172,19 @@ tests =
            , "@identity[(Int,Bool)](42, true)"
            ]) $ \program ->
         case program of
-          DProgram [DTDec (TDecl (declName, declArgs, declSig)),
-                    DImpl (TImpl (_, implVars, implBody, implPats, _))] body -> do
+          DProgram [DTDec (TDecl (declName, declArg, declSig)),
+                    DImpl (TImpl (_, implVars, implBody, implPat, _))] body -> do
             assertEqual "declaration name" "identity" declName
-            assertEqual "declaration parameters" ["t"] declArgs
+            assertEqual "declaration parameter" "t" declArg
             assertEqual "declaration signature" (SFun (SVar "t") (SVar "t"))
               declSig
             assertEqual "implementation parameters" ["a", "b"] implVars
-            assertEqual "implementation patterns"
-              [STuple [SVar "a", SVar "b"]] implPats
+            assertEqual "implementation pattern"
+              (STuple [SVar "a", SVar "b"]) implPat
             assertEqual "implementation body"
               (DLam ("x", STuple [SVar "a", SVar "b"]) (DVar "x")) implBody
             assertEqual "the use"
-              (DApp (DTapp "identity" [STuple [SCon "Int" [], SCon "Bool" []]])
+              (DApp (DTapp "identity" (STuple [SCon "Int" [], SCon "Bool" []]))
                     (DTuple [DInt 42, DBool True]))
               body
           _ -> ioError (userError "unexpected program shape")
@@ -197,8 +197,8 @@ tests =
            , "    dec inner[b]: (a,b) -> a;"
            , "    imp{b} inner[b] = lam (x: a) => x"
            , "  in lam (x: a) => x end;"
-           , "dec plain: a;"
-           , "imp plain = lam (x: a) => x"
+           , "dec plain[unused]: a;"
+           , "imp plain[()] = lam (x: a) => x"
            , "0"
            ]) $ \program ->
         case program of
@@ -235,21 +235,22 @@ tests =
         (DLet [DBind "x" (DInt 1)] (Just (DVar "x")))
         (pe "let val x = 1 in x end")
 
-  , testCase "local and empty lists" $ do
+  , testCase "local blocks and unit static arguments" $ do
       expectProgram "local in end\n0" $ \program ->
         assertEqual "an empty local" (DProgram [DLocal [] []] (DInt 0))
           program
-      expectProgram "dec x[]: Int; imp x[] = 1;\n0" $ \program ->
+      expectProgram "dec x[u]: Int; imp x[()] = 1;\n0" $ \program ->
         case program of
-          DProgram [DTDec (TDecl (declName, declArgs, declSig)),
-                    DImpl (TImpl (implName, implVars, implBody, implPats, tag))]
+          DProgram [DTDec (TDecl (declName, declArg, declSig)),
+                    DImpl (TImpl (implName, implVars, implBody, implPat, tag))]
                    body -> do
             assertEqual "declaration name" "x" declName
-            assertEqual "declaration takes no parameters" [] declArgs
+            assertEqual "declaration parameter" "u" declArg
             assertEqual "declaration type" (SCon "Int" []) declSig
             assertEqual "implementation name" "x" implName
             assertEqual "implementation takes no static variables" [] implVars
-            assertEqual "implementation patterns are empty" [] implPats
+            assertEqual "implementation pattern is the unit type" (STuple [])
+              implPat
             assertEqual "implementation body" (DInt 1) implBody
             assertEqual "first implementation tag" 0 tag
             assertEqual "program body" (DInt 0) body
@@ -305,7 +306,6 @@ tests =
                       (SFun (SVar "a") (SVar "a")) fixType
                   _ -> ioError (userError "f1_fact is not a let around a fix")
               _ -> ioError (userError "unexpected library shape")
-          _ -> ioError (userError "unexpected program shape")
 
   , testCase "invalid expressions" $
       forM_ [ "lam(x) => x"
@@ -328,6 +328,7 @@ tests =
             , "% 2"
             , "1 %% 2"
             , "@if"
+            , "@f[]"
             ] $ \source ->
         assertParseError ("the expression " ++ show source ++ " is rejected")
           (pe source)
@@ -337,8 +338,10 @@ tests =
             , "dec x: Int dec y: Int"
             , "imp{a,a} f[a] = 1"
             , "dec f[a,a]: a"
+            , "dec f[]: Int"
             , "imp @f = 1"
             , "imp f{a}[a] = 1"
+            , "imp f[] = 1"
             , "dec f[a]: a[Int]"
             , "dec f[a]: a[]"
             , "local val x = 1 end"
@@ -351,11 +354,12 @@ tests =
         assertParseError ("the type " ++ show source ++ " is rejected")
           (pt source)
       -- srcgen2 rejects imp{} f = 1 (empty braces); this grammar reads the
-      -- empty parameter list as no parameters at all.
+      -- empty variable list as no static variables, and the unit type as the
+      -- single static argument.
       assertParses "empty braces are accepted here"
-        (DProgram [DTDec (TDecl ("f", [], SCon "Int" [])), DImpl (TImpl ("f", [], DInt 1, [], 0))]
+        (DProgram [DTDec (TDecl ("f", "u", SCon "Int" [])), DImpl (TImpl ("f", [], DInt 1, STuple [], 0))]
                   (DInt 0))
-        (pw "dec f: Int; imp{} f = 1\n0")
+        (pw "dec f[u]: Int; imp{} f[()] = 1\n0")
 
   , testCase "errors carry a position" $
       case pw "val x = 1;\nval y = $bad" of

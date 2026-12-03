@@ -222,59 +222,59 @@ tests =
 
   , testCase "template declaration records its return type" $
       assertType "template return" (SFun (SVar (testName "a")) intType) $
-        typecheck (DTDec (TDecl (testName "f", [testName "a"],
+        typecheck (DTDec (TDecl (testName "f", testName "a",
                                  SFun (SVar (testName "a")) intType)))
 
   , testCase "template declaration with a free return variable is rejected" $
       assertTypeLeft "return mentions an unbound variable" $
-        typecheck (DTDec (TDecl (testName "f", [testName "a"], SVar (testName "b"))))
+        typecheck (DTDec (TDecl (testName "f", testName "a", SVar (testName "b"))))
 
   , testCase "matching template redeclaration is allowed" $
       assertType "duplicated declaration" intType $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "t", [], intType))
-          , DTDec (TDecl (testName "t", [], intType))
+          [ DTDec (TDecl (testName "t", testName "a", intType))
+          , DTDec (TDecl (testName "t", testName "a", intType))
           ]
           (DInt 0))
 
   , testCase "conflicting template redeclaration is rejected" $
       assertTypeLeft "declarations disagree" $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "t", [], intType))
-          , DTDec (TDecl (testName "t", [], stringType))
+          [ DTDec (TDecl (testName "t", testName "a", intType))
+          , DTDec (TDecl (testName "t", testName "a", stringType))
           ]
           (DInt 0))
 
   , testCase "implementation requires a prior declaration" $
       assertTypeLeft "implementation without a declaration" $
-        typecheck (DImpl (TImpl (testName "f", [], DInt 1, [], 0)))
+        typecheck (DImpl (TImpl (testName "f", [], DInt 1, STuple [], 0)))
 
   , testCase "implementation matching its declaration typechecks" $
       assertType "zero implementation" intType $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "zero", [], intType))
-          , DImpl (TImpl (testName "zero", [], DInt 0, [], 0))
+          [ DTDec (TDecl (testName "zero", testName "a", intType))
+          , DImpl (TImpl (testName "zero", [], DInt 0, STuple [], 0))
           ]
           (DInt 0))
 
   , testCase "implementation whose body disagrees with its declaration is rejected" $
       assertTypeLeft "body is a string but the declaration says Int" $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "zero", [], intType))
-          , DImpl (TImpl (testName "zero", [], DStr "s", [], 0))
+          [ DTDec (TDecl (testName "zero", testName "a", intType))
+          , DImpl (TImpl (testName "zero", [], DStr "s", STuple [], 0))
           ]
           (DInt 0))
 
   , testCase "generic implementation typechecks" $
       assertType "identity implementation" intType $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "id", [testName "a"],
-                          SFun (SVar (testName "a")) (SVar (testName "a"))))
+          [ DTDec (TDecl (testName "id", testName "t",
+                          SFun (SVar (testName "t")) (SVar (testName "t"))))
           , DImpl (TImpl ( testName "id"
                          , [testName "a"]
                          , DLam (testName "x", SVar (testName "a"))
                                 (DVar (testName "x"))
-                         , [SVar (testName "a")]
+                         , SVar (testName "a")
                          , 1 ))
           ]
           (DInt 0))
@@ -282,18 +282,17 @@ tests =
   , testCase "type application substitutes into the return type" $ do
       assertType "identity at Int" intType $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "id", [testName "a"], SVar (testName "a"))) ]
-          (DTapp (testName "id") [intType]))
+          [ DTDec (TDecl (testName "id", testName "t", SVar (testName "t"))) ]
+          (DTapp (testName "id") intType))
       assertType "pair at Int and String"
         (STuple [intType, stringType]) $
         typecheck (DProgram
-          [ DTDec (TDecl (testName "pair", [testName "a", testName "b"],
-                          STuple [SVar (testName "a"), SVar (testName "b")])) ]
-          (DTapp (testName "pair") [intType, stringType]))
+          [ DTDec (TDecl (testName "pair", testName "p", SVar (testName "p"))) ]
+          (DTapp (testName "pair") (STuple [intType, stringType])))
 
   , testCase "type application of an unknown template is rejected" $
       assertTypeLeft "no declaration for the template" $
-        tc (DTapp (testName "missing") [intType])
+        tc (DTapp (testName "missing") intType)
 
   , testCase "program type is the body type" $
       assertType "program body type" stringType $

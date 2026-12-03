@@ -101,7 +101,7 @@ tests =
 
   , testCase "unsupported declarations raise" $
       assertLeft "template implementation" $
-        d2eclEvaluate (DImpl (TImpl (testName "f", [], DInt 1, [], 0))) []
+        d2eclEvaluate (DImpl (TImpl (testName "f", [], DInt 1, STuple [], 0))) []
 
   , testCase "string literals preserve contents" $
       mapM_ (\s -> assertValue ("literal " ++ show s) (DValStr s) $

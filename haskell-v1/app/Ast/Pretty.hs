@@ -3,8 +3,6 @@ module Ast.Pretty where
 
 import Prelude hiding ((<>))
 
-import Data.List (nub)
-
 import Ast.Types
 import Ast.Util (freeS)
 
@@ -58,20 +56,20 @@ instance (Pretty n, Eq n) => Pretty (DExp n) where
     in case body of
          Nothing -> header $+$ text "end"
          Just b  -> header $+$ text "in" $+$ nest 2 (pp b) $+$ text "end"
-  pp (DTapp n args) = char '@' <> pp n <> brackets (sep $ punctuate comma $ pp <$> args)
+  pp (DTapp n arg) = char '@' <> pp n <> brackets (pp arg)
 
 instance (Pretty n, Eq n) => Pretty (TDecl n) where
   pp (TDecl (n, as, r)) =
-    text "dec" <+> pp n <> brackets (sep $ punctuate comma (pp <$> as)) <+> char ':' <+> pp r
+    text "dec" <+> pp n <> brackets (pp as) <+> char ':' <+> pp r
 
 instance (Pretty n, Eq n) => Pretty (TImpl n) where
   pp (TImpl (n, _, body, binds, _)) =
-    let params = nub (concatMap freeS binds)
+    let params = freeS binds
         braces' = if null params
           then empty
           else braces (sep $ punctuate comma (pp <$> params)) <> space
     in text "imp" <+> braces' <+> pp n <>
-       brackets (sep $ punctuate comma $ pp <$> binds) <+> char '=' <+> pp body
+       brackets (pp binds) <+> char '=' <+> pp body
 
 instance (Pretty n, Eq n) => Pretty (DDecl n) where
   pp (DBind n b) = text "val" <+> pp n <+> char '=' <+> pp b

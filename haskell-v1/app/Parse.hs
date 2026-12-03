@@ -235,9 +235,17 @@ parenthesized item mkTuple = do
             Nothing -> pure []
             Just y  -> (y :) <$> restItems
 
--- | A bracketed list of static arguments.
-staticArgs :: Stream s Identity Char => P s [(SExp String)]
-staticArgs = commaList "[" "]" parseType
+-- | The single static argument of a template use or implementation.
+staticArgs :: Stream s Identity Char => P s (SExp String)
+staticArgs = do
+  pun "["
+  t <- parseType
+  pun "]"
+  pure t
+
+-- | A bracketed list of type arguments, as on a type constructor.
+typeArgs :: Stream s Identity Char => P s [(SExp String)]
+typeArgs = commaList "[" "]" parseType
 
 -- | A bracketed or braced list of parameter names.  Parameters must be unique.
 parameters :: Stream s Identity Char => String -> String -> P s [String]
@@ -245,6 +253,14 @@ parameters open close = do
   xs <- commaList open close name
   unless (nub xs == xs) $ fail "duplicate static parameter"
   pure xs
+
+-- | The single static parameter of a template declaration.
+singleParameter :: Stream s Identity Char => P s String
+singleParameter = do
+  xs <- parameters "[" "]"
+  case xs of
+    [x] -> pure x
+    _   -> fail "templates take exactly one static parameter"
 
 -- | A parenthesised type, which is a tuple unless it holds a single type.
 parenType :: Stream s Identity Char => P s (SExp String)
@@ -265,7 +281,7 @@ sAtom = nameType <|> parenType
           case mArgs of
             Just _  -> fail ("static variable " ++ n ++ " cannot take static arguments")
             Nothing -> pure (SVar n)
-        else SCon n . fromMaybe [] <$> optionMaybe staticArgs
+        else SCon n . fromMaybe [] <$> optionMaybe typeArgs
 
 -- | A type @a -> b@, which associates to the right.
 parseType :: Stream s Identity Char => P s (SExp String)
@@ -290,21 +306,21 @@ parseBind = do
   DBind n <$> parseExpr
 
 -- | Everything in a signature declaration up to and including the colon.
-decHead :: Stream s Identity Char => P s (String, [String])
+decHead :: Stream s Identity Char => P s (String, String)
 decHead = do
   kwOnly "dec"
   n <- name
-  ps <- fromMaybe [] <$> optionMaybe (parameters "[" "]")
+  p <- singleParameter
   pun ":"
-  pure (n, ps)
+  pure (n, p)
 
-{- | A signature declaration @dec name[params] : type@.  The parameters scope
-over the signature and are 'SVar' wherever they appear.
+{- | A signature declaration @dec name[param] : type@.  The parameter scopes
+over the signature and is an 'SVar' wherever it appears.
 -}
-parseDec :: Stream s Identity Char => (String, [String]) -> P s (DDecl String)
-parseDec (n, ps) = do
-  sig <- withStatic ps parseType
-  pure $ DTDec (TDecl (n, ps, sig))
+parseDec :: Stream s Identity Char => (String, String) -> P s (DDecl String)
+parseDec (n, p) = do
+  sig <- withStatic [p] parseType
+  pure $ DTDec (TDecl (n, p, sig))
 
 -- | Everything in an implementation up to and including the name.
 impHead :: Stream s Identity Char => P s (String, [String])
@@ -314,13 +330,13 @@ impHead = do
   n <- name
   pure (n, ps)
 
-{- | An implementation @imp{params} name[pats] = body@.  The parameters scope
-over the patterns and the body.  The result type is left to 'Typecheck', which
-derives it from the signature this implementation is declared against.
+{- | An implementation @imp{vars} name[pat] = body@.  The variables scope over
+the pattern and the body.  The result type is left to 'Typecheck', which derives
+it from the signature this implementation is declared against.
 -}
 parseImp :: Stream s Identity Char => (String, [String]) -> P s (DDecl String)
 parseImp (n, ps) = withStatic ps $ do
-  pats <- fromMaybe [] <$> optionMaybe staticArgs
+  pats <- staticArgs
   pun "="
   body <- parseExpr
   tag <- freshTag
@@ -383,13 +399,13 @@ dLit = DInt <$> natural
     <|> (DBool False <$ kw "false")
     <|> (DStr <$> stringLit)
 
--- | A dynamic variable, or a constant reference @\@name[args]@.
+-- | A dynamic variable, or a template use @\@name[arg]@.
 dName :: Stream s Identity Char => P s (DExp String)
 dName = do
   at <- optionMaybe (sym "@")
   n <- name
   case at of
-    Just _  -> DTapp n . fromMaybe [] <$> optionMaybe staticArgs
+    Just _  -> DTapp n <$> staticArgs
     Nothing -> pure $ DVar n
 
 {- | A primary followed by any number of applications and projections.  The

@@ -4,7 +4,7 @@ module Typecheck where
 import Ast
 
 import Data.List (nub, (\\))
-import Control.Monad (unless, foldM)
+import Control.Monad (unless)
 
 import Text.PrettyPrint (render)
 import qualified Data.Map.Lazy as M
@@ -124,13 +124,13 @@ instance TypeCheck (DExp Name) where
     (t,b') <- typecheck b
     (rt, (DLet rs' mbody')) <- insertDecl (t,b') $ typecheck (DLet rs mbody)
     pure (rt, DLet (b':rs') mbody')
-  typecheck e@(DTapp n sas) = do
+  typecheck e@(DTapp n sArg) = do
     -- don't resolve the actual impl here, just use shape
     tctx <- gets tCtx
-    (TDecl (_, ans, rt)) <- case M.lookup n $ declared tctx of
+    (TDecl (_, an, rt)) <- case M.lookup n $ declared tctx of
       Nothing -> gErr $ "Template not declared during typchecking\n" ++ (render $ pp n)
       Just decl -> pure decl
-    subst <- foldM sMerge substEmpty =<< sequence (zipWith (\n a -> sMatch (SVar n) a) ans sas)
+    subst <- sMatch (SVar an) sArg
     computedBt <- sSubst rt subst
     pure (computedBt, e) -- TODO replacement
 
@@ -139,9 +139,9 @@ instance TypeCheck (DDecl Name) where
   typecheck (DBind n rhs) = do
     (t, rhs') <- typecheck rhs
     pure (t, DBind n rhs')
-  typecheck e@(DTDec d@(TDecl (n, ans, rt))) = do
+  typecheck e@(DTDec d@(TDecl (n, an, rt))) = do
     tctx <- gets tCtx
-    let freeVars = (nub $ freeS rt) \\ ans
+    let freeVars = (nub $ freeS rt) \\ [an]
     unless (null freeVars) $
       gErr $ "Template return type contains free variables\n" ++ (render $ pp e)
     case M.lookup n $ declared tctx of
@@ -150,13 +150,13 @@ instance TypeCheck (DDecl Name) where
         unless (priorD == d) $
           gErr $ "Template doesn't match prior decl\n" ++ (render $ pp priorD) ++ "verus new decl\n" ++ (render $ pp d)
         pure (rt, e)
-  typecheck e@(DImpl imp@(TImpl (n, _, b, as, _))) = do
+  typecheck e@(DImpl imp@(TImpl (n, _, b, sArg, _))) = do
     tctx <- gets tCtx
-    decl@(TDecl (_, ans, rt)) <- case M.lookup n (declared tctx) of
+    decl@(TDecl (_, an, rt)) <- case M.lookup n (declared tctx) of
       Just d -> pure d
       Nothing ->
         gErr $ "Template not already declared\n" ++ (render $ pp imp)
-    subst <- foldM sMerge substEmpty =<< sequence (zipWith (\n a -> sMatch (SVar n) a) ans as)
+    subst <- sMatch (SVar an) sArg
     shapeRt <- sSubst rt subst
     (computedBt, _) <- typecheck b
     unless (computedBt == shapeRt) $

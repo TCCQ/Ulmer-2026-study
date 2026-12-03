@@ -94,9 +94,9 @@ sSubstD (DLet ds mb) ctx = do
   ds' <- mapM (flip sSubstDecl ctx) ds
   mb' <- traverse (flip sSubstD ctx) mb
   pure (DLet ds' mb')
-sSubstD (DTapp n ts) ctx = do
-  ts' <- mapM (flip sSubst ctx) ts
-  pure $ DTapp n ts'
+sSubstD (DTapp n t) ctx = do
+  t' <- sSubst t ctx
+  pure $ DTapp n t'
 
 sSubstDecl :: DDecl Name -> Subst Name -> TM s r (DDecl Name)
 sSubstDecl (DBind n e) ctx = DBind n <$> sSubstD e ctx
@@ -104,7 +104,7 @@ sSubstDecl (DTDec (TDecl (n, ns, t))) ctx = do
   t' <- sSubst t ctx
   pure (DTDec (TDecl (n, ns, t')))
 sSubstDecl (DImpl (TImpl (n, ns, b, sa, tag))) ctx = do
-  sa' <- mapM (flip sSubst ctx) sa
+  sa' <- sSubst sa ctx
   b' <- sSubstD b ctx
   pure (DImpl (TImpl (n, ns, b', sa', tag)))
 sSubstDecl (DLocal ds bs) ctx = do
