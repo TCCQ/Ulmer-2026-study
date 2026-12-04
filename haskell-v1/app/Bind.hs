@@ -4,8 +4,6 @@ where
 
 import Ast
 
-import Control.Monad (foldM)
-
 import qualified Data.Map.Lazy as M
 
 data B = B
@@ -67,12 +65,6 @@ insertD n act = do
   r <- extend helper $ act
   pure ((n,i), r)
 
-insertT :: String -> Int -> TDecl Name -> BM a -> BM a
-insertT n i td act = do
-  let helper x = x { t = M.insert n (i,td) (t x) }
-  r <- extend helper $ act
-  pure r
-
 insertS :: String -> BM a -> BM (Name, a)
 insertS n act = do
   i <- fresh
@@ -133,8 +125,7 @@ instance Bind DDecl where
     let n' = (n, i)
     pure $ (DBind n' r')
   stitch (DTDec (TDecl (n, a, rt))) = do
-    i <- fresh
-    let n' = (n,i)
+    let n' = (n,0)
     let helper1 a rt = do
           insertS a $ stitch rt
     (a', rt') <- helper1 a rt
@@ -160,8 +151,8 @@ insertDecl (DBind (n,i) _) act = do
   let helper1 m = M.insert n i m
       helper2 x = x { d = helper1 (d x) }
   extend helper2 act
-insertDecl (DTDec d@(TDecl ((n,i), _, _))) act = do
-  let helper1 m = M.insert n (i,d) m
+insertDecl (DTDec d@(TDecl ((n,_), _, _))) act = do
+  let helper1 m = M.insert n (0,d) m
       helper2 x = x { t = helper1 (t x) }
   extend helper2 act
 insertDecl (DImpl _) act = act
