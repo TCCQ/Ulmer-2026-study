@@ -96,6 +96,15 @@ tests =
            , "@choose[Int]()"
            ]) (DValInt 1)
 
+  , testCase "tuple arity mismatches fall through" $
+      assertRun
+        (unlines
+           [ "dec choose[a]: Int;"
+           , "imp{x,y} choose[(x,y)] = 1;"
+           , "imp{x,y,z} choose[(x,y,z)] = 2;"
+           , "@choose[(Int,Bool)]"
+           ]) (DValInt 1)
+
   , testCase "compound patterns and static substitution" $ do
       assertRun
         (unlines

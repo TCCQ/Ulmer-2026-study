@@ -25,18 +25,24 @@ sMatch :: (SExp Name) -> (SExp Name) -> TM s r (Subst Name)
 sMatch (SVar lv) r =
   pure $ substAtom lv r
 sMatch l@(SCon ln las) r@(SCon rn ras)
-  | (ln == rn) =
-    let folder ctx (l, r) = sMerge ctx =<< sMatch l r
-    in foldM folder substEmpty (zip las ras)
+  | (ln == rn) = sMatchList las ras
   | otherwise = gErr $ "Can't match " ++ show l ++ " with " ++ show r
 sMatch (SFun lf la) (SFun rf ra) = do
   m1 <- sMatch lf rf
   m2 <- sMatch la ra
   sMerge m1 m2
-sMatch (STuple ls) (STuple rs) =
-  let folder ctx (l, r) = sMerge ctx =<< sMatch l r
-  in foldM folder substEmpty (zip ls rs)
+sMatch (STuple ls) (STuple rs) = sMatchList ls rs
 sMatch l r = gErr $ "Can't match " ++ show l ++ " with " ++ show r
+
+-- | Match two argument lists.  The lengths are part of the structure, so a
+-- shorter list must not silently match a longer one through 'zip'.
+sMatchList :: [SExp Name] -> [SExp Name] -> TM s r (Subst Name)
+sMatchList ls rs
+  | length ls /= length rs =
+      gErr $ "Arity mismatch in static match: " ++ show ls ++ " versus " ++ show rs
+  | otherwise =
+      let folder ctx (l, r) = sMerge ctx =<< sMatch l r
+      in foldM folder substEmpty (zip ls rs)
 
 {- | Perform the substiution of variables to sexprs indicated by ctx
 recursively.

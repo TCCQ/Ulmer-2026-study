@@ -4,7 +4,7 @@ module Typecheck where
 import Ast
 
 import Data.List (nub, (\\))
-import Control.Monad (unless)
+import Control.Monad (unless, when)
 
 import Text.PrettyPrint (render)
 import qualified Data.Map.Lazy as M
@@ -33,10 +33,24 @@ evalTT act nextI = runTM act nextI initTR
 --   , ("Bool", SCon "Bool" [])
 --   ]
 
+-- | Check that a static type is structurally well formed.  Source programs only
+-- name the built-in zero-argument constructors, so applying one of those to
+-- arguments is rejected.  Hand-built syntax trees may use other constructors.
+checkStatic :: (SExp Name) -> TT ()
+checkStatic (SCon n as) = do
+  when (n `elem` resNamesS && not (null as)) $
+    gErr $ "Type constructor " ++ show n ++ " takes no arguments"
+  mapM_ checkStatic as
+checkStatic (SVar _) = pure ()
+checkStatic (SFun l r) = checkStatic l >> checkStatic r
+checkStatic (STuple ss) = mapM_ checkStatic ss
+
 -- TODO check that it's structurally sound
 -- And use exhaustively in typechecking value level
 typecheck' :: (SExp Name) -> TT (SExp Name)
-typecheck' s = pure s
+typecheck' s = do
+  checkStatic s
+  pure s
 
 insertName :: DName -> (SExp Name) -> TR -> TR
 insertName n t c = c { dCtx = M.insert n t (dCtx c) }
@@ -125,6 +139,7 @@ instance TypeCheck (DExp Name) where
     (rt, (DLet rs' mbody')) <- insertDecl (t,b') $ typecheck (DLet rs mbody)
     pure (rt, DLet (b':rs') mbody')
   typecheck e@(DTapp n sArg) = do
+    checkStatic sArg
     -- don't resolve the actual impl here, just use shape
     tctx <- gets tCtx
     (TDecl (_, an, rt)) <- case M.lookup n $ declared tctx of
@@ -140,11 +155,13 @@ instance TypeCheck (DDecl Name) where
     (t, rhs') <- typecheck rhs
     pure (t, DBind n rhs')
   typecheck e@(DTDec (TDecl (_, an, rt))) = do
+    checkStatic rt
     let freeVars = (nub $ freeS rt) \\ [an]
     unless (null freeVars) $
       gErr $ "Template return type contains free variables\n" ++ (render $ pp e)
     pure (rt, e)
   typecheck e@(DImpl imp@(TImpl (n, _, b, sArg, _))) = do
+    checkStatic sArg
     tctx <- gets tCtx
     decl@(TDecl (_, an, rt)) <- case M.lookup n (declared tctx) of
       Just d -> pure d

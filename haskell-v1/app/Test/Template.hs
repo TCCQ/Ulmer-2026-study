@@ -292,6 +292,42 @@ tests =
         =<< chosen "choosing choose@(Nat,Nat)" "choose"
                     (STuple [con "Nat", con "Nat"]) tctx
 
+  , testCase "constructor arity must match" $ do
+      let applied = SCon (testName "Int") [con "Bool"]
+      assertEqual "a zero-argument pattern does not match an applied target"
+        Nothing
+        =<< unwrap "matching Int against Int[Bool]"
+                    (sMatchMaybe (con "Int") applied)
+      assertEqual "an applied pattern does not match a zero-argument target"
+        Nothing
+        =<< unwrap "matching Int[Bool] against Int"
+                    (sMatchMaybe applied (con "Int"))
+
+  , testCase "tuple arity must match" $ do
+      let triple = STuple [ SVar (testName "a")
+                          , SVar (testName "b")
+                          , SVar (testName "c")
+                          ]
+          pair = STuple [con "Int", con "Bool"]
+      assertEqual "a longer tuple pattern does not match a shorter target"
+        Nothing
+        =<< unwrap "matching a triple against a pair"
+                    (sMatchMaybe triple pair)
+      assertEqual "a shorter tuple pattern does not match a longer target"
+        Nothing
+        =<< unwrap "matching a pair against a triple"
+                    (sMatchMaybe pair triple)
+
+  , testCase "an arity mismatch falls through to an older implementation" $ do
+      let generic = timpl "choose" (DInt 1) (SVar (testName "x")) 60
+          pairOnly = timpl "choose" (DInt 2)
+                       (STuple [SVar (testName "x"), SVar (testName "y")]) 61
+      tctx <- implCtx [generic, pairOnly]
+      assertEqual "the newer pair implementation does not match a triple"
+        (DInt 1, 60)
+        =<< chosen "choosing choose at a triple" "choose"
+                    (STuple [con "Int", con "Bool", con "Str"]) tctx
+
   , testCase "a use of an unknown template is unresolved" $ do
       tctx <- implCtx [idImpl]
       assertLeft "no implementation is found for the name" $
@@ -400,6 +436,15 @@ tests =
       tctx <- implCtx [selfBase, selfImpl]
       assertEqual "the older implementation fills the recursive use" (DInt 1)
         =<< resolved (DTapp (testName "self") (con "Nat")) tctx
+
+  , testCase "a broken older matching implementation is not expanded" $ do
+      let brokenOlder = timpl "short"
+            (DTapp (testName "missing") (con "Nat")) (con "Nat") 40
+          goodNewer = timpl "short" (DInt 7) (con "Nat") 41
+      tctx <- implCtx [brokenOlder, goodNewer]
+      assertEqual "the first matching implementation short-circuits"
+        (DInt 7, 41)
+        =<< chosen "choosing short@Nat" "short" (con "Nat") tctx
 
   , testCase "instantiation does not modify the syntax tree" $ do
       tctx <- implCtx [incImpl, inc2Impl]

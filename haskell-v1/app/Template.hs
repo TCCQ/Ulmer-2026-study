@@ -9,8 +9,7 @@ module Template
   )
 where
 
-import Control.Applicative ((<|>))
-import Data.List (foldl')
+import Data.List ()
 
 import qualified Data.Map.Lazy as M
 
@@ -41,11 +40,13 @@ chooseImpl n arg = do
         | n == n' = {- blacklisted -} pure Nothing
         | otherwise =
           gErr $ "Timpl context on " ++ show n ++ " points to impl with name " ++ show n'
-  let thread acc impl = do
-        acc' <- acc
+  let go [] = pure Nothing
+      go (impl:rest) = do
         x <- applySuitable impl
-        pure $ acc' <|> x
-  mExpansion <- foldl' thread (pure Nothing) impls
+        case x of
+          Just body -> pure (Just body)
+          Nothing -> go rest
+  mExpansion <- go impls
   case mExpansion of
     Nothing -> gErr $ "No matching impl for " ++ show n ++ " at " ++ show arg ++ " in " ++ show tctx
     Just body -> pure body

@@ -107,6 +107,13 @@ tests =
             ] $ \source ->
         assertSourceLeft source
 
+  , testCase "ill-formed static types are rejected" $
+      forM_ [ "dec f[a]: Int[Bool];\n0"
+            , "dec f[a]: a; @f[Int[Bool]]"
+            , "lam (x: Int[Bool]) => x"
+            ] $ \source ->
+        assertSourceLeft source
+
   , testCase "type application errors" $
       -- The concrete syntax requires exactly one bracketed static argument, so
       -- arity mismatches are syntax errors; this remains a type mismatch.
