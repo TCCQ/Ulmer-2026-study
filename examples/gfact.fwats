@@ -1,0 +1,38 @@
+dec f0_0[a]: () -> a;
+dec f0_1[a]: () -> a;
+dec f1_si[a]: (Int) -> a;
+dec f1_lt[a]: (a, a) -> Bool;
+dec f1_gt[a]: (a, a) -> Bool;
+dec f1_eq[a]: (a, a) -> Bool;
+dec f1_lte[a]: (a, a) -> Bool;
+dec f1_gte[a]: (a, a) -> Bool;
+dec f1_neq[a]: (a, a) -> Bool;
+dec f1_add[a]: (a, a) -> a;
+dec f1_sub[a]: (a, a) -> a;
+dec f1_mul[a]: (a, a) -> a;
+dec f1_div[a]: (a, a) -> a;
+dec f1_mod[a]: (a, a) -> a;
+imp f0_0[Int] = lam(u:()) => 0;
+imp f0_1[Int] = lam(u:()) => 1;
+imp f1_si[Int] = lam(x:Int) => x;
+imp f1_lt[Int] = lam(xy: (Int, Int)) => xy.0 < xy.1;
+imp f1_gt[Int] = lam(xy: (Int, Int)) => xy.0 > xy.1;
+imp f1_eq[Int] = lam(xy: (Int, Int)) => xy.0 == xy.1;
+imp f1_lte[Int] = lam(xy: (Int, Int)) => xy.0 <= xy.1;
+imp f1_gte[Int] = lam(xy: (Int, Int)) => xy.0 >= xy.1;
+imp f1_neq[Int] = lam(xy: (Int, Int)) => xy.0 != xy.1;
+imp f1_add[Int] = lam(xy: (Int, Int)) => xy.0 + xy.1;
+imp f1_sub[Int] = lam(xy: (Int, Int)) => xy.0 - xy.1;
+imp f1_mul[Int] = lam(xy: (Int, Int)) => xy.0 * xy.1;
+imp f1_div[Int] = lam(xy: (Int, Int)) => xy.0 / xy.1;
+imp f1_mod[Int] = lam(xy: (Int, Int)) => xy.0 % xy.1;
+dec f1_fact[a]: a -> a;
+imp{a} f1_fact[a] =
+let
+  val one = @f0_1[a]()
+in
+  fix fact(n: a): a -> a =>
+    if @f1_lte[a](n, one) then one
+    else @f1_mul[a](n, fact(@f1_sub[a](n, one)))
+end;
+@f1_fact[Int](5)

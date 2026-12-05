@@ -1,0 +1,6 @@
+dec helper[a]: Int;
+imp helper[Int] = 10;
+dec saved[a]: Int;
+imp saved[Int] = @helper[Int];
+imp helper[Int] = 20;
+(@saved[Int], @helper[Int])

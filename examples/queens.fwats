@@ -1,0 +1,74 @@
+dec board_empty[a]: () -> a;
+dec board_get[a]: (a, Int) -> Int;
+dec board_set[a]: (a, Int, Int) -> a;
+imp board_empty[Int] = lam(u:()) => 0;
+imp board_get[Int] = lam(p: (Int, Int)) =>
+  let
+    val board = p.0;
+    val col = p.1;
+    val pow9 = fix p9(n: Int): Int -> Int => if n == 0 then 1 else 9 * p9(n - 1)
+  in
+    ((board / pow9(col)) % 9) - 1
+  end;
+imp board_set[Int] = lam(p: (Int, Int, Int)) =>
+  let
+    val board = p.0;
+    val col = p.1;
+    val row = p.2;
+    val pow9 = fix p9(n: Int): Int -> Int => if n == 0 then 1 else 9 * p9(n - 1);
+    val pw = pow9(col);
+    val cur = ((board / pw) % 9)
+  in
+    board + ((row + 1 - cur) * pw)
+  end;
+dec queens[a]: a -> Int;
+imp{a} queens[a] =
+  let
+    val safe = fix safe_fn(state: (Int, a, Int, Int)): (Int, a, Int, Int) -> Bool =>
+      let
+        val row = state.0;
+        val board = state.1;
+        val col = state.2;
+        val dist = state.3
+      in
+        if col < 0 then true
+        else
+          let val q = @board_get[a]((board, col)) in
+            if row == q then false
+            else if row == q + dist then false
+            else if row + dist == q then false
+            else safe_fn((row, board, col - 1, dist + 1))
+          end
+      end;
+    val solve = fix solve_fn(state: (a, Int)): (a, Int) -> Int =>
+      let
+        val board = state.0;
+        val col = state.1
+      in
+        if col == 8 then 1
+        else
+          let
+            val try_rows = fix try_fn(s: (Int, a, Int)): (Int, a, Int) -> Int =>
+              let
+                val row = s.0;
+                val board2 = s.1;
+                val col2 = s.2
+              in
+                if row == 8 then 0
+                else
+                  let
+                    val rest = try_fn((row + 1, board2, col2))
+                  in
+                    if safe((row, board2, col2 - 1, 1)) then
+                      solve_fn((@board_set[a]((board2, col2, row)), col2 + 1)) + rest
+                    else rest
+                  end
+              end
+          in
+            try_rows((0, board, col))
+          end
+      end
+  in
+    lam(board: a) => solve((board, 0))
+  end;
+@queens[Int](@board_empty[Int]())

@@ -1,3 +1,0 @@
-val fact = fix self(n: Int): Int -> Int => if n <= 1 then 1 else n * (self(n - 1));
-val double = lam (n : Int) => n + n;
-fact(5) + double(fact(4))
