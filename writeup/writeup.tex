@@ -67,7 +67,7 @@ A number of programming languages have some sort of ad-hoc template system desig
 
 We give a minimal calculus describing the semantics of templates in a typed lambda calculus setting and prove some intuitively useful properties, primarily that templates can be exhaustively resolved at compile time such that the runtime system does not need to have any notion of templates. To that end we work solely on templates for which resolution is decided purely at the type level, and work with a term level evaluation which does not depend on types.
 
-The choices around the semantics are chosen to conform to the language ATS3, which serves as the motivating language in need of specifying. The core calculus presented here is much simpler, but captures the core spirit of template as they exist in the language.
+The choices around the semantics are chosen to conform to the language ATS3, which serves as the motivating language in need of specifying. The core calculus presented here is much simpler, but captures the core spirit of template as they exist in the language. The general methodology is inspired by \cite{fwjava}.
 
 This document is organized as follows: The basic rules and notation are presented, some properties are proven about the system, an extension is described allowing for more interesting and realistic types and the properties extended, and finally some commentary. A small selection of alternative choices in semantics are presented at the end, with corresponding commentary.
 
@@ -85,7 +85,7 @@ Terms may be one of the following:
 \item Template Use: $\gamma n\langle X\rangle$, invoke some template with name $n$ at type $X$. 
 \end{itemize}
 
-To begin we will consider only implementations where $\vec{a}$ is empty, ie $X$ is a type and generalize to implementations over type schemes in section \ref{tvs}.
+To begin we will consider only implementations where $\vec{a}$ is empty, i.e. $X$ is a type and generalize to implementations over type schemes in section \ref{tvs}.
 
 This language has simple typing rules, where the type of a template term is taken from the declaration:
 
@@ -325,24 +325,24 @@ We want that resolving templates is type preserving and thus that type checking 
 \begin{proof}
   $R$ acts in a type preserving way on simple terms and is type preserving in its single step action on $\Phi$ and $\tau$ terms. It remains to show that substituting some template body for each $\gamma$ term is type preserving.
 
-  We know from the typing derivation tree for $M$ that for all template names $n$ with declared type $W a$, for all use sites $\gamma n \la X \ra$ that the surrounding context typechecks sucessfully with $W X$, and that for all template implementations $\tau n \la Y \ra = M_1 \st M_2$ that $M_1 \cl (W Y)$. Thus substituting $M_1$ for $\gamma n \la X \ra$ is type preserving for all implementations $M_i$ with $Y = X$. 
+  We know from the typing derivation tree for $M$ that for all template names $n$ with declared type $W a$, for all use sites $\gamma n \la X \ra$ that the surrounding context typechecks successfully with $W X$, and that for all template implementations $\tau n \la Y \ra = M_1 \st M_2$ that $M_1 \cl (W Y)$. Thus substituting $M_1$ for $\gamma n \la X \ra$ is type preserving for all implementations $M_i$ with $Y = X$. 
 \end{proof}
 
 \subsection{Generic Implementations}\label{tvs}
 
 Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. To that end we extend our notion of types with type variables, in the ML  and Haskell tradition. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. 
 
-Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is sometimes called ``one-sided matching'', as $s$ refers only to the type variables appearing in $X$. This is achieved with a known algorithm which produces the most general unifier for all types $X,Y$ if one exists\cite{thih}. 
+Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is sometimes called ``one-sided matching'', as $s$ refers only to the type variables appearing in $X$. This is achieved with a known algorithm which produces the most general (one sided) unifier for all types $X,Y$ if one exists\cite{thih}. 
 
-We require that all implementations $\tau \{\vec{a}\} n \la X \ra M_1 \st M_2$ appearing inside declared template $\Phi n \cl W a \st M_3$ typecheck as before, with $M_1 \cl W X$ where free type variables in $W X$ (namely $\vec{a}$) are interpreted as for-all qualified. Additionally we generate some substitution $s$ when matching $\gamma n \la Y\ra$ with $X$ given by $s = \match{Y}{X}$. If $s$ exists then replacing $\gamma n \la Y \ra$ with $\subst{s}{M_1}$ produces some type $W Y$ and eliminates the type variables $\vec{a}$.
+We require that all implementations $\tau \{\vec{a}\} n \la X \ra M_1 \st M_2$ appearing inside declared template $\Phi n \cl W a \st M_3$ typecheck as before, with $M_1 \cl W X$ where free type variables in $W X$ (namely $\vec{a}$) are interpreted as for-all qualified. Additionally we generate some substitution $s$ when matching $X$ with $\gamma n \la Y\ra$ given by $s = \match{X}{Y}$. If $s$ exists then replacing $\gamma n \la Y \ra$ with $\subst{s}{M_1}$ produces some type $W Y$ and eliminates the type variables $\vec{a}$.
 
 We alter the evaluation rule for $\gamma$ to specialize to the applied type:
 \begin{displaymath}
   \begin{array}{c}
     \begin{prooftree}
-      \hypo{\de(n) = \lda \tau n\la Y\ra = e , \ve' \rda \pp \hole}
+      \hypo{\de(n) = \lda \tau n\la X\ra = e , \ve' \rda \pp \hole}
       \hypo{\ve',\de \vd \subst{s}{e} \da V}
-      \infer2{\ve,\de\vd \gamma n \la X \ra \da V}
+      \infer2{\ve,\de\vd \gamma n \la Y \ra \da V}
     \end{prooftree}\\[15pt]
     \quad\text{where}\ s = \match{X}{Y}
   \end{array}
@@ -351,16 +351,17 @@ and
 \begin{displaymath}
   \begin{array}{c}
     \begin{prooftree}
-      \hypo{\de(n) = \lda \tau n\la Y\ra = \hole , \hole\rda \pp rs}
-      \hypo{\lda \tau n\la Y'\ra = e , \ve' \rda \in rs}
-      \hypo{\ve',\de \vd \subst{s}{e} \da V}
-      \infer3{\ve,\de\vd \gamma n \la X \ra \da V}
+      \hypo{\de(n) = \lda \tau n\la X\ra = \hole , \hole\rda \pp rs}
+      \hypo{\lda \tau n\la X'\ra = e , \ve' \rda \in rs}
+      \hypo{\ve',\de \vd \subst{s'}{e} \da V}
+      \infer3{\ve,\de\vd \gamma n \la Y \ra \da V}
     \end{prooftree}\\[15pt]
     \quad\text{where}\
     \left\{
     \begin{array}{l}
-      \neg \mathrm{unify}(X,Y)\\
-      s = \match{X}{Y'}
+      \neg\exists s \st s = \match{X}{Y}\\
+      s' = \match{X'}{Y}\\
+      X'\ \text{first matching in}\ rs
     \end{array}
     \right.
   \end{array}
@@ -368,10 +369,10 @@ and
 
 We make parallel modifications to the definition of $R$:
 \begin{displaymath}
-  R(d,\gamma n \langle X \rangle) = R(d,\subst{s}{e_1}) \quad \mathrm{where}
+  R(d,\gamma n \langle Y \rangle) = R(d,\subst{s}{e_1}) \quad \mathrm{where}
   \left\{
   \begin{array}{l}
-    (Y,e_1) \in d(n)\ \text{first}\\
+    (X,e_1) \in d(n)\ \text{first}\\
     s = \match{X}{Y}
   \end{array}
   \right.
