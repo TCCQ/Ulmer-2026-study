@@ -73,17 +73,19 @@ This document is organized as follows: The basic rules and notation are presente
 
 \section{Evaluation}
 
-Let $x,y,z$ range over terms, $T,X,Y$ be names of types. We assume $\alpha$-renaming has been done everywhere where necessary to avoid name collision. Parenthesis exist only in the meta language for grouping, they have no semantic significance.
+Let $x,y,z$ range over terms, $T,X,Y$ be names of types. We assume $\alpha$-renaming has been done everywhere where necessary to avoid name collision. Parenthesis exist only in the meta language for grouping, they have no semantic significance. Let $a,b,c$ be type variables ranging over the kind of all types, and we will call a type containing type variables a type scheme. Let $W$ be some type scheme with one free variable such that $W X$ for type $X$ is a type.
 
 Terms may be one of the following:
 \begin{itemize}
 \item Lambda term: $\lambda x \cl X \st y$ binding $x$ of type $X$
 \item Variable: $x$
 \item Application: $MN$ for terms $M$ and $N$
-\item Template Declaration: $\Phi n\cl w . M$ for term $M$ (re)-defining an empty template with name $n$ and overall type $W$.
-\item Template Implementation: $\tau \{\vec{a}\}n\langle X\rangle = M \st N$ for terms $M$ and $N$ defining an implementation for template with name $n$ at type $X$ with definition $M$. $\vec{a}$ is the set of free variable and template names that occur in $M$, and $N$ is the expression where $\gamma n\la X \ra$ may refer to $M$.
+\item Template Declaration: $\Phi n\cl (W a) . M$ for term $M$ (re)-defining an empty template with name $n$ and overall type $W a$ for some fresh type variable $a$.
+\item Template Implementation: $\tau \{\vec{a}\}n\langle X\rangle = M \st N$ for terms $M$ and $N$ defining an implementation for template with name $n$ at type $X$ with definition $M$. $\vec{a}$ is the set of free type variables that occur in $M$, and $N$ is the expression where $\gamma n\la X \ra$ may refer to $M$.
 \item Template Use: $\gamma n\langle X\rangle$, invoke some template with name $n$ at type $X$. 
 \end{itemize}
+
+To begin we will consider only implementations where $\vec{a}$ is empty, ie $X$ is a type and generalize to implementations over type schemes in section \ref{tvs}.
 
 This language has simple typing rules, where the type of a template term is taken from the declaration:
 
@@ -105,18 +107,18 @@ This language has simple typing rules, where the type of a template term is take
     \end{prooftree}
     \\[15pt]
     \begin{prooftree}
-      \hypo{\ga, n \cl W \vd y \cl Y}
-      \infer1{\ga\vd (\Phi n \cl W \st y) \cl Y}
+      \hypo{\ga, n \cl (W a) \vd y \cl Y}
+      \infer1{\ga\vd (\Phi n \cl (W a) \st y) \cl Y}
     \end{prooftree}
     \\[15pt]
     \begin{prooftree}
-      \hypo{\ga,n\cl W \vd e_1 \cl W}
-      \hypo{\ga,n\cl W \vd e_2 \cl Y}
-      \infer2{\ga,n \cl W \vd (\tau \{\vec{a}\}n\la X \ra e_1 \st e_2) \cl Y}
+      \hypo{\ga,n\cl (W a) \vd e_1 \cl W X}
+      \hypo{\ga,n\cl (W a) \vd e_2 \cl Y}
+      \infer2{\ga,n \cl (W a) \vd (\tau \{\vec{a}\}n\la X \ra e_1 \st e_2) \cl Y}
     \end{prooftree}
     \\[15pt]
     \begin{prooftree}
-      \infer0{\ga,n\cl W \vd \gamma n \la X \ra \cl W}
+      \infer0{\ga,n\cl (W a) \vd \gamma n \la X \ra \cl (W X)}
     \end{prooftree}
   \end{array}
 \end{displaymath}
@@ -125,11 +127,9 @@ We will assume for the evaluation that the term is well typed and that for all t
 
 We write $\ve(x)$ for the value associated with $x$ in environment $\ve$. We write $\ve \vdash e \da v$ for $e$ evaluating to value $v$ in environment $\ve$. We write $\ve[x \to V]$ for environment $\ve$ altered such that $x$ points to $V$. We write $x\pp xs$ for prepending $x$ to ordered container $xs$, where the empty container is $\emptyset$. Note that $\langle\rangle$ has both syntactic meaning and is used for closures, though the contexts are disjoint. We assume $\forall n \st \de(n) = \emptyset$ initially.
 
-We begin by presenting a basic version where the static argument of a template must match exactly for simplicity. Discussion of extensions follows.
-
 \subsection{One-Sided Capturing}
 
-We will work with this variant where value closures capture both environments, but template closures capture only the dynamic environment:
+We will work with this variant where value closures capture both environments, but template closures capture only the dynamic environment. Implementation matching is decided by exact type equality, as implementations are specified only for concrete types $X$ without free variables $(\vec{a} = \emptyset)$. Generalization to implementations over a class of types follows in section \ref{tvs}.
 
 \begin{displaymath}
   \begin{array}{c}
@@ -151,7 +151,7 @@ We will work with this variant where value closures capture both environments, b
     \\[15pt]
     \begin{prooftree}
       \hypo{\ve,\de[n \to \emptyset] \vd e \da V}
-      \infer1{\ve,\de \vd \Phi n \cl W \st e \da V}
+      \infer1{\ve,\de \vd \Phi n \cl T \st e \da V}
     \end{prooftree}
     \\[15pt]
     \begin{prooftree}
@@ -207,7 +207,7 @@ For all simple terms, $R(d,e)$ simply descends recursively into $e$.
 For terms containing templates, $d$ tracks the templates in scope, and $\gamma$ terms are replaced with the selected implementation body, modulo further resolution:
 \begin{displaymath}
   \begin{array}{cc}
-    R(d,\Phi n \cl W \st e) = R(d[n\to \emptyset], e) & \\[10pt]
+    R(d,\Phi n \cl T \st e) = R(d[n\to \emptyset], e) & \\[10pt]
     R(d,\tau (n \langle X \rangle = e_1) \st e_2) = R(d[n \to (X,e_1)], e_2) & \\[10pt]
     R(d,\gamma n \langle X \rangle) = R(d,e_1) & \mathrm{where}\ (X,e_1) \in d(n)\ \text{first}
   \end{array}
@@ -224,13 +224,13 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
   . Intuitively, we extend the notion of substitution of $x$ to apply to all templates in the environment.
 \end{definition}
 
-\begin{lemma}
+\begin{theorem}[Commutativity of Substitution]
   For all environments $d$, term $M$ and simple terms $Q$,
   \begin{displaymath}
     R(d,M)[x\sdef  Q] = R(d[x\sdef  Q], M[x\sdef  Q])
   \end{displaymath}
   up to $\alpha$-equivalence, including cases when both sides diverge or fail to find a template.
-\end{lemma}
+\end{theorem}
 \begin{proof}
   We prove this by structural induction on the derivation of $R$ on $M$.
 
@@ -267,15 +267,11 @@ We want to show that we can use $R$ to resolve templates before evaluation begin
 
   \item Declaration.
     \begin{subproof}
-      Let $M= \Phi n \cl W \st M_1$. Let $d_0 = d[n\to \emptyset]$. Then
+      Let $M= \Phi n \cl T \st M_1$. Let $d_0 = d[n\to \emptyset]$. Then
       \begin{displaymath}
-        R(d,\Phi n \cl W \st M_1)[x\sdef  Q] = R(d_0,M_1)[x\sdef  Q]
+        R(d,\Phi n \cl T \st M_1)[x\sdef  Q] = R(d_0,M_1)[x\sdef  Q]
       \end{displaymath}
       by definition.
-      %% Also
-      %% \begin{displaymath}
-      %%   d_0[x\to Q] = d [x\to Q[n\to \emptyset]]
-      %% \end{displaymath}
       Thus it holds by induction on $M_1$ under $d_0$.      
     \end{subproof}
 
@@ -319,15 +315,26 @@ In particular we can use this with an empty environment at the top level, to sho
 \end{displaymath}
 for all $M$. Thus we can perform template resolution exhaustively at compile time, leaving only a term level runtime with the same semantics. This was our primary goal.
 
-\section{Extensions}
+\subsection{Type Safety}
 
-Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. To that end we extend our notion of types with type variables, in the ML  and Haskell tradition. The evaluation of the runtime term level remains identical, with terms with variable type treated as polymorphic at runtime. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. 
+We want that resolving templates is type preserving and thus that type checking successfully on the original source term including templates entails that the term resulting from template resolution also typechecks with the same type.
 
-Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is sometimes called ``one-sided matching'', as $s$ only acts on the type variables of $X$ and not of $Y$. This is achieved with a known algorithm which produces the most general unifier for all types if one exists\cite{thih}. 
+\begin{theorem}[Type Preservation]\label{t-preserve}
+  Let $M$ be some term which contains only template implementations where the matching type contains no type variables. Let $M : Y$ typecheck in the empty environment. It follows that if $R(\emptyset, M) : Y$ terminates with success, the resulting term will also typecheck in the empty environment.
+\end{theorem}
+\begin{proof}
+  $R$ acts in a type preserving way on simple terms and is type preserving in its single step action on $\Phi$ and $\tau$ terms. It remains to show that substituting some template body for each $\gamma$ term is type preserving.
 
-We require that all implementations $\tau \{\vec{a}\} n \la X \ra e_1 \st e_2$ appearing inside declared template $\Phi n \cl W \st e_3$ unify, namely there exists some (unique, most general) substitution containing exactly those type variables that appear in $\vec{a}$ named $s$ such that $\subst{s}{X} = W$ exactly. Thus for all use sites of $n$, $W$ is a type which is at least as general as all the types that could be replaced with during template resolution. Requiring that that $s$ be the most general means that it will be found by the matching algorithm if it exists, and requiring that said substitution matches $W$ exactly allows us to proceed without enriching our notion of what type checks. We can continue to check for exact type equality even in the presence of type variables. In a realistic language one would likely want to do said checks modulo some further unification and only require that the expanded implementation unifies with $W$ under some extension of $s$ rather than $s$ exactly. Intuitively this corresponds to allowing resolved templates to be narrower than the overarching type. Extending the type checker to allow such terms would also expose said narrower types to any further type directed passes or optimizations. 
+  We know from the typing derivation tree for $M$ that for all template names $n$ with declared type $W a$, for all use sites $\gamma n \la X \ra$ that the surrounding context typechecks sucessfully with $W X$, and that for all template implementations $\tau n \la Y \ra = M_1 \st M_2$ that $M_1 \cl (W Y)$. Thus substituting $M_1$ for $\gamma n \la X \ra$ is type preserving for all implementations $M_i$ with $Y = X$. 
+\end{proof}
 
-%% Requiring that the surrounding context type checks with the general type $W$ gives us that the result of template resolution is also well typed should it terminate successfully, but forces the code surrounding a template use to type it as $W$, which may be overly general compared to the set of possible resolutions. This is not very limiting in practice, as it corresponds exactly with the programming patterns around Typeclasses in Haskell, which are not overly limiting for most realistic programs. 
+\subsection{Generic Implementations}\label{tvs}
+
+Without a richer notion of matching templates, supported by a richer type system, these template constructions don't meaningfully extend the expressively of our language. To that end we extend our notion of types with type variables, in the ML  and Haskell tradition. More interestingly, template implementations may use type variables in the binding type in order to provide a single implementation body for use at more than a single type. This requires us to alter our notion of template selection slightly. 
+
+Let $a,b,c$ be type variables. We say type $X$ ``matches'' type $Y$ if $X$ unifies with $Y$ producing substitution $s$ such that $\subst{s}{X} = Y$, written $\match{X}{Y} = s$. This is sometimes called ``one-sided matching'', as $s$ refers only to the type variables appearing in $X$. This is achieved with a known algorithm which produces the most general unifier for all types $X,Y$ if one exists\cite{thih}. 
+
+We require that all implementations $\tau \{\vec{a}\} n \la X \ra M_1 \st M_2$ appearing inside declared template $\Phi n \cl W a \st M_3$ typecheck as before, with $M_1 \cl W X$ where free type variables in $W X$ (namely $\vec{a}$) are interpreted as for-all qualified. Additionally we generate some substitution $s$ when matching $\gamma n \la Y\ra$ with $X$ given by $s = \match{Y}{X}$. If $s$ exists then replacing $\gamma n \la Y \ra$ with $\subst{s}{M_1}$ produces some type $W Y$ and eliminates the type variables $\vec{a}$.
 
 We alter the evaluation rule for $\gamma$ to specialize to the applied type:
 \begin{displaymath}
@@ -381,24 +388,35 @@ We make parallel modifications to the definition of $R$:
   Term level variables and type level variables are disjoint so the substitutions cannot interact in any way. Thus they commute.
 \end{proof}
 
-\begin{lemma}
+\begin{theorem}
   The same eagerness property:
   \begin{displaymath}
     R(d,M)[x\sdef  Q] = R(d[x\sdef  Q], M[x\sdef  Q])
   \end{displaymath}
   holds for the extended system for all terms $M$, variables $x$ and simple terms $Q$.
-\end{lemma}
+\end{theorem}
 \begin{proof}
   The proof is identical to the earlier one, apply commutativity of substitution where necessary.
 \end{proof}
 
+\begin{theorem}[Type Preservation with Type Variables]
+  Let $M : Y$ be a term that typechecks in the empty environment. It follows that if $R(\emptyset, M) : Y$ terminates with success, the resulting term will also typecheck in the empty environment.
+\end{theorem}
+\begin{proof}
+  If $M$ contains no template implementations referencing type variables then this holds by \ref{t-preserve}.
+
+  As before the typing derivation on $M$ requires that all template implementations $\tau \{\vec{a}\}n \la X \ra = M_1 \st M_2$ with declared $n \cl W a$ typecheck with $M_1 \cl W X$, where $W X$ is a type scheme, i.e. has free type variables exactly when $\vec{a}$ is non-empty. For all subterms $\gamma n \la X' \ra$ selecting the implementation at $X$, template resolution $R$ replaces said $\gamma$ term with $\subst{\match{X}{X'}}{M_1}$. We have that $X' = \subst{\match{X}{X'}}{X}$ by definition if $X$ and $X'$ match at all. We also have that $\gamma n \la X'\ra \cl W X'$ and that $\subst{\match{X}{X'}}{M_1} \cl W X'$ when $X$ and $X'$ match. Thus single step resolution is type preserving.
+
+  In the presence of recursive resolution, the substitution for the outer resolution is applied before the inner resolution and thus each step only needs to contend with the type variables that are relevant for that particular implementation. Thus the above single step property is enough and the statement holds.
+\end{proof}
+
 \subsection{Commentary and Implementation}
 
-With this we recover much of the flavor of Haskell's type classes, but entirely confined to compile time. Thus the programmer can write generic code without worrying the overhead of passing dictionaries at runtime, though this scheme can produce an extremely large amount of very similar code which can lead to degraded cache performance. This can be mitigated by allowing polymorphic values at runtime and using some single polymorphic functions in place of template to reduce the blowup of expanded variants. 
+With this we recover much of the flavor of Haskell's type classes, but entirely confined to compile time. Thus the programmer can write generic code without worrying the overhead of passing dictionaries at runtime, though this scheme can produce an extremely large amount of very similar code which can lead to degraded cache performance. This can be mitigated by allowing polymorphic values at runtime and using some single polymorphic functions in place of template to reduce the blowup of expanded variants.
 
-A number of other restrictions can be made to aid the ergonomics of templates as described here. One such change is the accompanying reference implementation also includes a blacklist used when searching for matching templates, and automatically adds the currently expanding implementation to prevent recursive expansion. This allows patterns like wrapping an existing implementation by giving a new implementation that matches first, adds some wrapper code, and then invokes the original one by using the same name and arguments.
+The accompanying reference implementation in Haskell is provided so that the reader can experiment with the features described here and understand how they might be implemented. Said implementation covers the features presented here and has some small extensions, namely a blacklist which prevents an implementation from selecting itself for recursive expansion, along with concrete syntax and an interpreter.
 
-\todo{etc}
+Possible further work would be to allow type variables to range over higher kinds, so that monadic and other patterns familiar from higher order functional styles could be implemented in this setting. Other areas on interest could include type inference in the presence of templates or some system for separate and reusable compilation.
 
 \printbibliography
 \end{document}

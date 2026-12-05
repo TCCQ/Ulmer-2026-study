@@ -5,8 +5,12 @@ tags
 *.hi
 __pycache__
 dist-newstyle
-writeup/writeup.fls
 writeup/writeup.aux
+writeup/writeup.bbl    
+writeup/writeup.bcf    
+writeup/writeup.blg    
 writeup/writeup.fdb_latexmk
+writeup/writeup.fls
 writeup/writeup.log
 writeup/writeup.pdf
+writeup/writeup.run.xml
